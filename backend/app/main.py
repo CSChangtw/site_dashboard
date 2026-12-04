@@ -13,14 +13,16 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Web
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, inspect, select, text
 from sqlalchemy.orm import Session
 
-from . import notify
+from . import push, settings, wbs
+from .admin import router as admin_router
+from .hub import hub
 from .auth import ROLES, check_pw, current_user, edge_key, hash_pw, make_token, require, user_from_token
 from .db import DATA_DIR, Base, SessionLocal, engine, get_db
 from .metrics import add_months, dashboard, elapsed_months, risk_dict
-from .models import Camera, Detection, Event, MetricSnapshot, ProgressPoint, Risk, Site, User, now
+from .models import Camera, Detection, Event, MetricSnapshot, ProgressPoint, Risk, Site, User, WorkItem, now
 from .rules import Finding, evaluate, evaluate_metrics, finding, guess_activity
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -36,41 +38,20 @@ LEVEL_NAME = {"h": "高", "m": "中", "l": "低"}
 OBJ_CLASSES = {"person", "excavator", "truck", "mixer", "forklift", "crane_load", "lift", "rebar", "formwork", "fire", "smoke"}
 
 
-# ---------- 即時推送 ----------
-class Hub:
-    """WebSocket 連線管理。資料更新時通知前端重新抓取，最多每 2 秒一次，避免多鏡頭同時上傳時洗版。"""
-
-    def __init__(self):
-        self.clients: set[WebSocket] = set()
-        self.dirty = False
-
-    async def send(self, msg: dict):
-        dead = []
-        for ws in list(self.clients):
-            try:
-                await ws.send_json(msg)
-            except Exception:  # noqa: BLE001
-                dead.append(ws)
-        for ws in dead:
-            self.clients.discard(ws)
-
-    def poke(self):
-        self.dirty = True
-
-    async def loop(self):
-        while True:
-            await asyncio.sleep(2)
-            if self.dirty:
-                self.dirty = False
-                await self.send({"type": "update"})
-
-
-hub = Hub()
-
-
 # ---------- 啟動與示範資料 ----------
+def migrate():
+    """舊版資料庫升級：補上新增的欄位（新資料表由 create_all 建立）。"""
+    cols = {c["name"] for c in inspect(engine).get_columns("cameras")}
+    with engine.begin() as conn:
+        if "live_url" not in cols:
+            conn.execute(text("ALTER TABLE cameras ADD COLUMN live_url VARCHAR(512) DEFAULT ''"))
+        if "live_until" not in cols:
+            conn.execute(text("ALTER TABLE cameras ADD COLUMN live_until TIMESTAMP NULL"))
+
+
 def seed():
     Base.metadata.create_all(engine)
+    migrate()
     with SessionLocal() as db:
         site = db.get(Site, 1)
         if not site:
@@ -101,27 +82,45 @@ def seed_demo(db: Session, site: Site):
     for i, n in enumerate(names):
         zones = [{"name": "5F 樓板開口", "box": [0.82, 0.45, 0.16, 0.4], "level": "h"}] if i == 0 else []
         db.add(Camera(code=f"CAM-{i + 1:02d}", name=n, rtsp_url=f"rtsp://192.168.10.{101 + i}:554/stream1", sort=i, zones=zones))
-    p0, p24 = 100 / (1 + math.exp(12 / 3.6)), 100 / (1 + math.exp(-12 / 3.6))
-    plans = [0.0] + [(100 / (1 + math.exp(-(k - 12) / 3.6)) - p0) / (p24 - p0) * 100 for k in range(1, 25)]
-    at = elapsed_months(start, today)  # 已過月數（含小數）
-    lag = lambda t: 1 - 0.06 * (t / 14) ** 2  # noqa: E731  示範用：進度逐漸落後
-    for k in range(1, 25):
-        ym = add_months(start, k - 1 + 0.5).strftime("%Y-%m")
-        if k <= int(at):  # 已結束的月份：月底累計
-            actual = round(plans[k] * lag(k), 1)
-        elif k == int(at) + 1:  # 本月：截至今天
-            pn = plans[k - 1] + (plans[k] - plans[k - 1]) * (at - int(at))
-            actual = round(pn * lag(at), 1)
-        else:
-            actual = None
-        db.add(ProgressPoint(month=ym, plan=round(plans[k], 1), actual=actual))
+    ym = lambda k: add_months(start, k - 1 + 0.5).strftime("%Y-%m")  # noqa: E731  第 k 個月
+    demo_items = [  # 名稱、權重、單位、計畫量、已完成、開始月、結束月、來源、工序、生產力
+        ("假設工程", 3, "式", 1, 1, 1, 2, "manual", "", 0),
+        ("開挖及擋土", 9, "m³", 18000, 18000, 1, 4, "manual", "", 0),
+        ("基礎及地下室結構", 14, "%", 100, 100, 3, 7, "manual", "", 0),
+        ("地上結構體混凝土", 22, "m³", 9800, 7150, 6, 16, "concrete", "", 0),
+        ("鋼筋組立", 10, "t", 1500, 1000, 6, 16, "ai", "鋼筋作業", 0.05),
+        ("模板組立", 8, "m²", 42000, 27500, 6, 16, "ai", "模板作業", 1.2),
+        ("機電管線", 10, "%", 100, 36, 8, 22, "manual", "", 0),
+        ("外牆及門窗", 10, "%", 100, 5, 13, 21, "manual", "", 0),
+        ("室內裝修", 10, "%", 100, 0, 15, 23, "manual", "", 0),
+        ("景觀及驗收", 4, "%", 100, 0, 22, 24, "manual", "", 0),
+    ]
+    for i, (n, w, u, pq, dq, a, b, src, act, rate) in enumerate(demo_items):
+        db.add(WorkItem(name=n, weight=w, unit=u, plan_qty=pq, done_qty=dq, start_month=ym(a), end_month=ym(b),
+                        source=src, activity=act, rate=rate, sort=i))
+    db.flush()
+    wbs.sync_progress(db, site, today)
+    at = elapsed_months(start, today)
+    for k, p in enumerate(db.scalars(select(ProgressPoint).order_by(ProgressPoint.month)).all(), start=1):
+        if k <= int(at):  # 過去月份的估驗紀錄（示範：進度逐漸落後）
+            p.actual = round(p.plan * (1 - 0.06 * (k / 14) ** 2), 1)
     db.add(Event(level="info", message="系統啟動（示範模式）"))
 
 
 async def offline_watch():
-    """鏡頭超過 CAMERA_OFFLINE_SECONDS 沒有回報，開一筆低風險。"""
+    """鏡頭超過 CAMERA_OFFLINE_SECONDS 沒有回報，開一筆低風險；每 10 分鐘更新一次進度概估。"""
+    n = 0
     while True:
         await asyncio.sleep(30)
+        n += 1
+        if n % 20 == 1:
+            try:
+                with SessionLocal() as db:
+                    if wbs.sync_progress(db, db.get(Site, 1)):
+                        db.commit()
+                        hub.poke()
+            except Exception:  # noqa: BLE001
+                log.exception("進度概估更新失敗")
         try:
             with SessionLocal() as db:
                 cut = datetime.now() - timedelta(seconds=OFFLINE_AFTER)
@@ -144,7 +143,8 @@ async def lifespan(_: FastAPI):
         t.cancel()
 
 
-app = FastAPI(title="工地即時資訊儀表板 API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="工地即時資訊儀表板 API", version="1.1.0", lifespan=lifespan)
+app.include_router(admin_router)
 
 
 def get_site(db: Session = Depends(get_db)) -> Site:
@@ -177,7 +177,8 @@ async def apply_findings(db: Session, findings: list[Finding], cam: Camera | Non
         for r in created:
             where = f"{cam.code} {cam.name}" if cam else "全區"
             text = f"【{LEVEL_NAME[r.level]}風險】{r.title}\n位置：{where}\n狀況：{r.detail}\n處置：{r.fix}\n負責：{r.owner}"
-            asyncio.create_task(notify.send(r.level, text, {"risk_id": r.id, "level": r.level}))
+            asyncio.create_task(push.dispatch(r.level, f"{LEVEL_NAME[r.level]}風險：{r.title}", text,
+                                              {"risk_id": r.id, "camera": where}))
             await hub.send({"type": "risk", "id": r.id, "level": r.level, "title": r.title, "where": where, "detail": r.detail})
     return created
 
@@ -311,6 +312,7 @@ class CameraIn(BaseModel):
     enabled: bool | None = None
     sort: int | None = None
     zones: list[Zone] | None = None
+    live_url: str | None = Field(default=None, max_length=512)
 
 
 def cam_dict(c: Camera, with_url: bool) -> dict:
@@ -318,6 +320,7 @@ def cam_dict(c: Camera, with_url: bool) -> dict:
          "zones": c.zones or []}
     if with_url:
         d["rtsp_url"] = c.rtsp_url
+        d["live_url"] = c.live_url
     return d
 
 
@@ -421,11 +424,15 @@ async def ingest_detections(meta: str = Form(...), image: UploadFile | None = Fi
         raise HTTPException(404, "找不到鏡頭")
     objects = clean_objects(m.get("objects")) if cam.ai_enabled else []
     persons = [o for o in objects if o["cls"] == "person"]
+    prev = db.scalar(select(func.max(Detection.ts)).where(Detection.camera_id == cam.id))
     det = Detection(camera_id=cam.id, objects=objects, persons=len(persons),
                     no_helmet=sum(1 for p in persons if p.get("helmet") is False),
                     activity=str(m.get("activity") or guess_activity(objects))[:64] if cam.ai_enabled else "",
                     activity_conf=float(m.get("activity_conf") or 0))
     db.add(det)
+    if prev and cam.ai_enabled:  # 累計各工序作業人時，供進度概估
+        dt = min(10.0, max(0.0, (now() - prev).total_seconds()))
+        wbs.record_activity(db, det.activity, det.persons, dt)
     if image is not None:
         data = await image.read(4_000_001)
         if len(data) > 4_000_000 or not data.startswith(b"\xff\xd8"):
@@ -445,6 +452,9 @@ async def ingest_detections(meta: str = Form(...), image: UploadFile | None = Fi
 async def ingest_metrics(data: dict, db: Session = Depends(get_db), site: Site = Depends(get_site)):
     """門禁、IoT、機具、材料數據。欄位見 README。"""
     db.add(MetricSnapshot(data=data))
+    done = (data.get("concrete") or {}).get("done")
+    if isinstance(done, (int, float)) and done >= 0:
+        wbs.bump(db, "concrete", float(done), mode="max")
     for e in data.get("events") or []:
         if isinstance(e, dict) and e.get("message"):
             db.add(Event(level=e.get("level", "info") if e.get("level") in ("bad", "warn", "ok", "info") else "info",
@@ -460,7 +470,11 @@ async def ingest_metrics(data: dict, db: Session = Depends(get_db), site: Site =
 # ---------- 儀表板、風險、進度 ----------
 @app.get("/api/dashboard")
 def get_dashboard(_: User = Depends(current_user), db: Session = Depends(get_db), site: Site = Depends(get_site)):
-    return dashboard(db, site)
+    d = dashboard(db, site)
+    d["wbs"] = wbs.status(db)
+    d["live_enabled"] = settings.get(db, "live")["enabled"]
+    d["push_enabled"] = settings.get(db, "notify")["push_enabled"]
+    return d
 
 
 @app.get("/api/risks")

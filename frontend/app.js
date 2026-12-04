@@ -19,6 +19,7 @@ let loading = false, pending = false;
 const can = r => me && RANK[me.role] >= RANK[r];
 const hm = iso => { const d = new Date(iso); return d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }); };
 const fmt = (v, d = 1) => v == null ? '—' : (+v).toFixed(d).replace(/\.0$/, '');
+const nf = v => v == null ? '—' : (+v).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 
 async function api(path, opt = {}) {
   const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', ...(opt.headers || {}), Authorization: 'Bearer ' + token } });
@@ -74,7 +75,7 @@ function connect() {
     if (m.type === 'risk') {
       const where = m.where + '：' + m.detail;
       if (m.level === 'h' || m.level === 'm') toast(`${LV[m.level]}風險 · ${m.title}`, where, m.level);
-      if (m.level === 'h' && 'Notification' in window && Notification.permission === 'granted') {
+      if (m.level === 'h' && !pushOn && 'Notification' in window && Notification.permission === 'granted') {
         try { new Notification(`高風險：${m.title}`, { body: where, tag: 'risk-' + m.id, icon: 'icon-192.png' }); } catch (e) { /* 部分手機需透過 Service Worker */ }
         navigator.vibrate?.([200, 100, 200]);
       }
@@ -88,7 +89,7 @@ setInterval(() => { if (token && !ws) load(); }, 30000);
 async function start() {
   try { me = await api('/api/me'); } catch (e) { return; }
   $('who').textContent = `${me.display_name || me.username}（${ROLE_NAME[me.role]}）`;
-  $('usersBtn').hidden = !can('admin');
+  $('settingsBtn').hidden = !can('admin');
   $('camAdmin').hidden = !can('admin'); $('camViewer').hidden = can('admin');
   if (can('admin')) loadCams();
   await load();
@@ -107,7 +108,8 @@ function render() {
   const w = D.weather;
   $('weather').textContent = w ? `${w.desc || ''} ${fmt(w.temp)}°C　陣風 ${fmt(w.wind)} m/s` : '—';
   $('metAt').textContent = D.metrics_at ? '門禁 / IoT 更新 ' + hm(D.metrics_at) : '尚未收到門禁 / IoT 數據';
-  kpis(pg); layout(); updateCams(); drawS(); risks(); lists();
+  kpis(pg); layout(); updateCams(); drawS(); risks(); lists(); wbsPanel();
+  $('liveBtn').hidden = !D.live_enabled || !D.cameras.length;
 }
 
 function kpis(pg) {
@@ -296,7 +298,7 @@ function lists() {
 /* ---------- 鏡頭設定（管理員） ---------- */
 async function loadCams() {
   camsAdmin = await api('/api/cameras');
-  $('camT').innerHTML = camsAdmin.map(c => `<tr data-id="${c.id}"><td>${esc(c.code)}</td><td><input type="text" id="cn${c.id}" data-k="name" value="${esc(c.name)}" aria-label="${esc(c.code)} 名稱"></td><td><input type="text" id="cu${c.id}" data-k="rtsp_url" value="${esc(c.rtsp_url)}" placeholder="rtsp://帳號:密碼@IP:554/..." aria-label="${esc(c.code)} 串流位址"></td><td><input type="checkbox" id="ca${c.id}" data-k="ai_enabled" ${c.ai_enabled ? 'checked' : ''} aria-label="${esc(c.code)} AI 判識"></td><td><input type="checkbox" id="ce${c.id}" data-k="enabled" ${c.enabled ? 'checked' : ''} aria-label="${esc(c.code)} 啟用"></td><td><button class="btn o" data-del="${c.id}">移除</button></td></tr>`).join('');
+  $('camT').innerHTML = camsAdmin.map(c => `<tr data-id="${c.id}"><td>${esc(c.code)}</td><td><input type="text" id="cn${c.id}" data-k="name" value="${esc(c.name)}" aria-label="${esc(c.code)} 名稱"></td><td><input type="text" id="cu${c.id}" data-k="rtsp_url" value="${esc(c.rtsp_url)}" placeholder="rtsp://帳號:密碼@IP:554/..." aria-label="${esc(c.code)} 串流位址"></td><td><input type="text" id="cl${c.id}" data-k="live_url" value="${esc(c.live_url)}" placeholder="空白＝使用主碼流" aria-label="${esc(c.code)} 即時影片子碼流"></td><td><input type="checkbox" id="ca${c.id}" data-k="ai_enabled" ${c.ai_enabled ? 'checked' : ''} aria-label="${esc(c.code)} AI 判識"></td><td><input type="checkbox" id="ce${c.id}" data-k="enabled" ${c.enabled ? 'checked' : ''} aria-label="${esc(c.code)} 啟用"></td><td><button class="btn o" data-del="${c.id}">移除</button></td></tr>`).join('');
   const site = await api('/api/site');
   $('camInfo').textContent = `已設定 ${camsAdmin.length} / ${site.max_cameras} 路；修改後自動儲存，邊緣主機 30 秒內套用。`;
   $('addCam').disabled = camsAdmin.length >= site.max_cameras;
@@ -343,30 +345,143 @@ async function report(day) {
   } catch (err) { toast('無法產生日誌', err.message, 'm'); }
 }
 $('reportBtn').addEventListener('click', () => report());
-async function users() {
-  const list = await api('/api/users');
-  const opt = r => Object.entries(ROLE_NAME).map(([k, v]) => `<option value="${k}" ${k === r ? 'selected' : ''}>${v}</option>`).join('');
-  openDlg('帳號管理', `<div class="scroll"><table class="stack"><thead><tr><th>帳號</th><th>名稱</th><th>角色</th><th>啟用</th></tr></thead><tbody>${list.map(u => `<tr data-uid="${u.id}"><td>${esc(u.username)}</td><td>${esc(u.display_name)}</td><td><select data-k="role" aria-label="角色">${opt(u.role)}</select></td><td><input type="checkbox" data-k="active" ${u.active ? 'checked' : ''} ${u.id === me.id ? 'disabled' : ''} aria-label="啟用"></td></tr>`).join('')}</tbody></table></div>
-  <form id="uf"><div><label for="nu">帳號</label><input id="nu" required minlength="2"></div><div><label for="nd">名稱</label><input id="nd"></div><div><label for="nr">角色</label><select id="nr">${opt('viewer')}</select></div><div><label for="np">密碼（至少 8 碼）</label><input id="np" type="password" required minlength="8" autocomplete="new-password"></div><button class="btn">新增帳號</button></form>
-  <p class="small">管理員：系統與鏡頭設定；工地主管：處置風險、更新進度；唯讀：業主、監造、分包商。</p>`);
-  $('dlgB').querySelector('tbody').addEventListener('change', async e => {
-    const t = e.target, id = t.closest('tr').dataset.uid;
-    try { await api('/api/users/' + id, { method: 'PATCH', body: JSON.stringify({ [t.dataset.k]: t.type === 'checkbox' ? t.checked : t.value }) }); toast('已更新', '帳號設定已儲存', 'ok'); }
-    catch (err) { toast('更新失敗', err.message, 'm'); }
+/* ---------- 我的通知（Web Push：關閉網頁、鎖定螢幕也收得到） ---------- */
+let pushOn = false;
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function currentSub() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function subscribe(levels) {
+  if (!pushSupported()) throw new Error(isIOS ? 'iPhone / iPad 需先用 Safari「分享 › 加入主畫面」，再從主畫面圖示開啟本系統，才能開啟通知（iOS 16.4 以上）。' : '這個瀏覽器不支援推播通知，請改用 Chrome、Edge 或 Safari。');
+  if (!window.isSecureContext) throw new Error('推播通知需要 HTTPS 網址，請管理員完成網域與憑證設定。');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('通知權限被封鎖，請到瀏覽器或手機設定中允許本網站通知。');
+  const { public_key, enabled } = await api('/api/push/key');
+  if (!enabled) throw new Error('管理員已關閉手機推播');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(public_key) });
+  await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ ...sub.toJSON(), levels, device: navigator.userAgent.slice(0, 120) }) });
+  pushOn = true;
+}
+async function myNotify() {
+  const sub = await currentSub().catch(() => null);
+  pushOn = !!sub;
+  const lv = LS.get('sd_push_levels', ['h', 'm']);
+  openDlg('我的通知', `<p>開啟後，即使關閉網頁或手機鎖定，也會收到工地風險通知。每台手機、電腦需各自開啟一次。</p>
+   <div class="box"><h4>這台裝置：<span id="pst">${sub ? '已開啟' : '未開啟'}</span></h4>
+   <div class="fgrid">${[['h', '高風險（立即響鈴）'], ['m', '中風險'], ['l', '低風險']].map(([k, t]) => `<label class="chk"><input type="checkbox" id="pl${k}" ${lv.includes(k) ? 'checked' : ''}>${t}</label>`).join('')}</div>
+   <div class="bar2"><button class="btn" id="pOn">${sub ? '更新設定' : '開啟這台裝置的通知'}</button><button class="btn o" id="pTest" ${sub ? '' : 'disabled'}>傳送測試通知</button><button class="btn o" id="pOff" ${sub ? '' : 'disabled'}>關閉</button></div>
+   <p class="hint" id="pMsg"></p></div>
+   <p class="hint">${isIOS ? 'iPhone / iPad：請先用 Safari 的「分享 › 加入主畫面」，再從主畫面圖示開啟本系統後開啟通知（需 iOS 16.4 以上）。' : 'Android 建議先在 Chrome 選單「加入主畫面」安裝成 App，通知較穩定。'}</p>`);
+  const msg = t => { $('pMsg').textContent = t; };
+  $('pOn').addEventListener('click', async () => {
+    const levels = ['h', 'm', 'l'].filter(k => $('pl' + k).checked);
+    if (!levels.length) return msg('請至少勾選一種等級');
+    LS.set('sd_push_levels', levels);
+    try { await subscribe(levels); msg('已開啟，可按「傳送測試通知」確認。'); $('pst').textContent = '已開啟'; $('pTest').disabled = $('pOff').disabled = false; }
+    catch (e) { msg(e.message); }
   });
-  $('uf').addEventListener('submit', async e => {
-    e.preventDefault();
-    try { await api('/api/users', { method: 'POST', body: JSON.stringify({ username: $('nu').value.trim(), display_name: $('nd').value.trim(), role: $('nr').value, password: $('np').value }) }); users(); }
-    catch (err) { toast('新增失敗', err.message, 'm'); }
+  $('pTest').addEventListener('click', async () => { try { await api('/api/push/test', { method: 'POST' }); msg('已送出，幾秒內應收到通知。'); } catch (e) { msg(e.message); } });
+  $('pOff').addEventListener('click', async () => {
+    try {
+      const s2 = await currentSub();
+      if (s2) { await api('/api/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: s2.endpoint }) }); await s2.unsubscribe(); }
+      pushOn = false; msg('已關閉這台裝置的通知。'); $('pst').textContent = '未開啟';
+    } catch (e) { msg(e.message); }
   });
 }
-$('usersBtn').addEventListener('click', () => users().catch(err => toast('無法讀取帳號', err.message, 'm')));
-if (!('Notification' in window)) $('notifBtn').hidden = true;
-else if (Notification.permission === 'granted') $('notifBtn').textContent = '通知已開啟';
-$('notifBtn').addEventListener('click', async () => {
-  const p = await Notification.requestPermission();
-  $('notifBtn').textContent = p === 'granted' ? '通知已開啟' : '通知被封鎖';
+$('notifBtn').addEventListener('click', () => myNotify().catch(e => toast('無法開啟', e.message, 'm')));
+currentSub().then(s => { pushOn = !!s; }).catch(() => {});
+
+/* ---------- 即時影片（WebRTC / WHEP） ---------- */
+let live = null;
+function stopLive() {
+  if (!live) return;
+  clearInterval(live.timer); live.stopped = true;
+  try { if (live.pc) live.pc.close(); } catch (e) { /* 已關閉 */ }
+  if (live.session) fetch(live.session, { method: 'DELETE' }).catch(() => {});
+  live = null;
+}
+function sessionUrl(whep, loc) {
+  // MediaMTX 回傳的 Location 不含反向代理前綴（如 /live），需補上
+  if (!loc) return '';
+  if (/^https?:/.test(loc)) return loc;
+  const prefix = whep.split('/').slice(0, -2).join('/'); // /live/cam1/whep → /live
+  return loc.startsWith(prefix + '/') ? loc : prefix + loc;
+}
+async function startLive(c) {
+  stopLive();
+  openDlg(`即時影片 · ${c.code} ${c.name}`, `<div class="live"><video id="lv" autoplay muted playsinline></video><div class="empty" id="lvMsg">連線中…</div></div><p class="hint">無人觀看 90 秒後自動停止推流，以節省工地網路頻寬。</p>`);
+  const L = live = { stopped: false };
+  const say = t => { const m = $('lvMsg'); if (m) { m.textContent = t; m.hidden = !t; } };
+  let r;
+  try { r = await api(`/api/cameras/${c.id}/live`, { method: 'POST' }); }
+  catch (e) { say(e.message); return; }
+  L.timer = setInterval(() => api(`/api/cameras/${c.id}/live`, { method: 'POST' }).catch(() => {}), 30000);
+  const pc = L.pc = new RTCPeerConnection();
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  pc.ontrack = e => { if ($('lv')) $('lv').srcObject = e.streams[0]; };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'connected') say('');
+    if (pc.connectionState === 'failed') say('影像連線失敗：請管理員確認防火牆已開放 8189（UDP/TCP）。');
+  };
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500);
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } };
+  });
+  const url = r.whep + '?token=' + encodeURIComponent(token);
+  for (let i = 0; i < 12 && !L.stopped; i++) { // 邊緣主機收到請求後約 2–6 秒開始推流
+    let resp;
+    try { resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: pc.localDescription.sdp }); }
+    catch (e) { say('無法連到影像伺服器'); return; }
+    if (resp.status === 201) {
+      L.session = sessionUrl(r.whep, resp.headers.get('Location'));
+      await pc.setRemoteDescription({ type: 'answer', sdp: await resp.text() });
+      say('接收影像中…');
+      return;
+    }
+    if (resp.status === 401) { say('沒有觀看權限，請重新登入'); return; }
+    say(`等待工地主機開始推流…（${i + 1}）`);
+    await new Promise(res => setTimeout(res, 2000));
+  }
+  if (!L.stopped) say('工地主機沒有回應：請確認邊緣主機在線，且鏡頭串流位址正確。');
+}
+$('liveBtn').addEventListener('click', () => { const c = D && D.cameras[cur]; if (c) startLive(c); });
+dlg.addEventListener('close', stopLive);
+
+/* ---------- 工項進度概估 ---------- */
+const SRC = { manual: '人工回報', concrete: '混凝土澆置累計', ai: 'AI 作業人時' };
+function wbsPanel() {
+  const W = D.wbs;
+  if (!W || !W.items.length) {
+    $('wbsTitle').textContent = '工項進度概估';
+    $('wbs').innerHTML = `<p class="emptyMsg">尚未設定工項。${can('admin') ? '請到「系統設定 › 進度工項」建立工項與權重，系統會自動產生計畫曲線並概估實際進度。' : ''}</p>`;
+    return;
+  }
+  if (document.activeElement && document.activeElement.id.startsWith('wq')) return; // 正在輸入時不重繪
+  const behind = W.items.filter(i => i.gap <= -5).sort((a, b) => a.gap - b.gap);
+  $('wbsTitle').textContent = `工項進度概估：整體 ${fmt(W.actual)}%，計畫 ${fmt(W.plan)}%` + (behind.length ? `，落後最多為「${behind[0].name}」` : '');
+  $('wbs').innerHTML = W.items.map(i => `<div class="wi"><span class="nm">${esc(i.name)}</span><div class="wbar" title="概估 ${i.pct}% / 計畫 ${i.plan_pct}%"><i style="width:${i.pct}%"></i><b style="left:calc(${i.plan_pct}% - 1px)"></b></div>
+   <span class="pc ${i.gap <= -5 ? 'dn' : ''}">${fmt(i.pct)}%<small style="color:var(--mut)"> / ${fmt(i.plan_pct)}%</small></span>
+   <div class="how"><span>權重 ${nf(i.weight)} · ${i.source === 'manual' ? '人工回報' : esc(SRC[i.source]) + '：' + esc(i.how)} · 完成 ${nf(i.qty)} / ${nf(i.plan_qty)} ${esc(i.unit)}</span>
+   ${can('manager') ? `<input type="number" id="wq${i.id}" min="0" step="any" value="${i.done_qty}" aria-label="${esc(i.name)} ${i.source === 'manual' ? '完成量' : '起算量'}"><button class="btn o" data-wq="${i.id}">${i.source === 'manual' ? '回報完成量' : '更新起算量'}</button>` : ''}</div></div>`).join('');
+}
+$('wbs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-wq]');
+  if (!b) return;
+  const v = parseFloat($('wq' + b.dataset.wq).value);
+  if (!(v >= 0)) return toast('數量錯誤', '請輸入 0 以上的數字', 'm');
+  try { await api('/api/wbs/' + b.dataset.wq, { method: 'PATCH', body: JSON.stringify({ done_qty: v }) }); document.activeElement.blur(); toast('已回報', '進度已重新概估', 'ok'); load(); }
+  catch (err) { toast('回報失敗', err.message, 'm'); }
 });
+
+window.SD = { api, toast, esc, openDlg, load, fmt, hm, ROLE_NAME, get me() { return me; }, get D() { return D; }, reloadCams: () => loadCams() };
 
 /* ---------- 時鐘、PWA、啟動 ---------- */
 function tick() {

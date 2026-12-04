@@ -1,4 +1,10 @@
 {$SITE_DOMAIN} {
 	encode gzip
-	reverse_proxy server:8000
+	# 即時影片：WebRTC（WHEP）信令轉給 MediaMTX
+	handle_path /live/* {
+		reverse_proxy mediamtx:8889
+	}
+	handle {
+		reverse_proxy server:8000
+	}
 }

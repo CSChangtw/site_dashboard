@@ -1,0 +1,27 @@
+# MediaMTX：接收邊緣主機推流（RTSP），轉成瀏覽器可播放的 WebRTC。
+# 觀看與推流權限都交給儀表板伺服器驗證（/api/mediamtx/auth）。
+logLevel: info
+
+authMethod: http
+authHTTPAddress: http://server:8000/api/mediamtx/auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+api: no
+rtmp: no
+hls: no
+srt: no
+
+rtsp: yes
+rtspAddress: :8554
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+# 對外網址或 IP 由環境變數 MTX_WEBRTCADDITIONALHOSTS 指定（docker-compose.yml 已帶入 SITE_DOMAIN）
+
+paths:
+  all_others:

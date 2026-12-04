@@ -1,17 +1,23 @@
 """工地邊緣 AI 主機程式。
 
-1. 從伺服器取得鏡頭清單（名稱、RTSP 位址、是否啟用 AI、禁區）
-2. 每支鏡頭一個執行緒持續讀取最新畫面（斷線自動重連）
-3. 每 INTERVAL 秒對每支鏡頭推論一次（YOLO 物件偵測），人臉區域模糊後上傳畫面與判識結果
-4. 定時上傳門禁 / IoT 數據（示範模式下為模擬值）
+1. 每 30 秒從伺服器取得設定：鏡頭清單、AI 參數（管理者在設定介面修改）、模型版本
+2. 模型有新版時自動下載並重新載入
+3. 每支鏡頭一個執行緒持續讀取最新畫面（斷線自動重連）
+4. 每隔設定秒數對每支鏡頭推論一次（YOLO 物件偵測），人臉區域模糊後上傳畫面與判識結果
+5. 有人在儀表板觀看即時影片時，以 ffmpeg 把該鏡頭推流到 MediaMTX；沒人看就停止
+6. 定時上傳門禁 / IoT 數據（示範模式下為模擬值）
 
 環境變數見 README 或 .env.example。
 """
+import hashlib
 import json
 import logging
 import os
+import subprocess
 import threading
 import time
+from pathlib import Path
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import cv2
 import httpx
@@ -28,7 +34,8 @@ MODEL_PATH = os.getenv("MODEL_PATH", "")
 CONF = float(os.getenv("CONF", "0.4"))
 BLUR_FACES = os.getenv("BLUR_FACES", "1") == "1"
 MAX_W = int(os.getenv("MAX_WIDTH", "1280"))
-METRICS_FILE = os.getenv("METRICS_FILE", "")  # 外部程式（門禁、IoT 閘道）寫入的 JSON，定時轉傳
+METRICS_FILE = os.getenv("METRICS_FILE", "")
+MODEL_DIR = Path(os.getenv("MODEL_DIR", "./models"))  # 外部程式（門禁、IoT 閘道）寫入的 JSON，定時轉傳
 # 模型類別名稱 → 系統類別。helmet / head 用於判斷人員是否戴安全帽。
 CLASS_MAP = {
     "person": "person", "worker": "person",
@@ -40,6 +47,7 @@ CLASS_MAP = {
     "rebar": "rebar", "formwork": "formwork", "fire": "fire", "smoke": "smoke",
     **json.loads(os.getenv("CLASS_MAP", "{}")),
 }
+BASE_CLASS_MAP = dict(CLASS_MAP)
 
 client = httpx.Client(base_url=SERVER, headers={"X-Edge-Key": KEY}, timeout=15)
 
@@ -89,7 +97,7 @@ class Detector:
 
     def __call__(self, frame) -> list[dict]:
         h, w = frame.shape[:2]
-        res = self.model.predict(frame, conf=CONF, verbose=False)[0]
+        res = self.model.predict(frame, conf=CONF, verbose=False)[0]  # CONF 由伺服器設定更新
         raw = []
         for b in res.boxes:
             name = self.names[int(b.cls)]
@@ -169,16 +177,150 @@ def post_metrics(data: dict):
         log.warning("數據上傳失敗：%s %s", r.status_code, r.text[:200])
 
 
+# ---------- 模型自動更新 ----------
+def sync_model(ai: dict, current: "Detector | None", current_sha: str):
+    """伺服器有新模型時下載並載入；回傳 (detector, sha)。"""
+    sha = ai.get("model_sha") or ""
+    if not sha or sha == current_sha:
+        return current, current_sha
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    ext = os.path.splitext(ai.get("model_name") or "model.pt")[1] or ".pt"
+    path = MODEL_DIR / f"model_{sha[:12]}{ext}"
+    if not path.exists():
+        log.info("下載新模型 %s …", ai.get("model_name"))
+        h = hashlib.sha256()
+        tmp = path.with_suffix(".part")
+        with client.stream("GET", "/api/edge/model", timeout=600) as r:
+            r.raise_for_status()
+            with tmp.open("wb") as f:
+                for chunk in r.iter_bytes(1 << 20):
+                    h.update(chunk)
+                    f.write(chunk)
+        if h.hexdigest() != sha:
+            tmp.unlink(missing_ok=True)
+            raise RuntimeError("模型檔校驗碼不符，下載中斷")
+        tmp.replace(path)
+    try:
+        det = Detector(str(path))
+    except Exception:  # noqa: BLE001
+        log.exception("新模型載入失敗，繼續使用舊模型")
+        return current, sha
+    return det, sha
+
+
+# ---------- 即時影片推流 ----------
+def with_auth(url: str, path: str) -> str:
+    """rtsp://主機:8554 → rtsp://edge:金鑰@主機:8554/cam1"""
+    u = urlsplit(url.rstrip("/"))
+    host = u.netloc.split("@")[-1]
+    return urlunsplit((u.scheme or "rtsp", f"edge:{quote(KEY, safe='')}@{host}", f"{u.path}/{path}", "", ""))
+
+
+def encode_args(encoder: str, bitrate: int, fps: int = 15) -> list[str]:
+    if encoder == "libx264":
+        return ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-profile:v", "baseline",
+                "-pix_fmt", "yuv420p", "-b:v", f"{bitrate}k", "-maxrate", f"{bitrate}k", "-bufsize", f"{bitrate * 2}k",
+                "-g", str(fps * 2)]
+    if encoder == "h264_nvenc":
+        return ["-c:v", "h264_nvenc", "-preset", "p3", "-tune", "ll", "-profile:v", "baseline", "-bf", "0",
+                "-b:v", f"{bitrate}k", "-g", str(fps * 2)]
+    return ["-c:v", "copy"]
+
+
+def ffmpeg_cmd(source: str | None, target: str, encoder: str, bitrate: int, size=(960, 540), fps=10) -> list[str]:
+    base = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin"]
+    if source is None:  # 示範模式：從標準輸入讀原始影格
+        base = base[:-1] + ["-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "-"]
+        enc = encode_args("libx264" if encoder == "copy" else encoder, bitrate, fps)
+    else:
+        base += ["-rtsp_transport", "tcp", "-i", source]
+        enc = encode_args(encoder, bitrate)
+    # 瀏覽器 WebRTC 不支援攝影機常用的 AAC 音訊，因此不帶聲音
+    return base + enc + ["-an", "-f", "rtsp", "-rtsp_transport", "tcp", target]
+
+
+class LiveStream:
+    def __init__(self, stream: dict, cfg: dict, demo_index: int | None):
+        self.path = stream["path"]
+        self.key = (stream["source"], cfg["publish_url"], cfg["encoder"], cfg["bitrate"])
+        target = with_auth(cfg["publish_url"], self.path)
+        src = None if demo_index is not None else stream["source"]
+        self.cmd = ffmpeg_cmd(src, target, cfg["encoder"], cfg["bitrate"])
+        self.demo_index = demo_index
+        self.proc = None
+        self.stopped = False
+        self.started = 0.0
+
+    def ensure(self):
+        if self.proc and self.proc.poll() is None:
+            return
+        if self.proc:
+            log.warning("即時影片 %s 中斷（代碼 %s），重新推流", self.path, self.proc.returncode)
+        if time.time() - self.started < 5:
+            return  # 避免失敗時快速重試
+        self.started = time.time()
+        stdin = subprocess.PIPE if self.demo_index is not None else subprocess.DEVNULL
+        self.proc = subprocess.Popen(self.cmd, stdin=stdin)
+        log.info("開始推流 %s", self.path)
+        if self.demo_index is not None:
+            threading.Thread(target=self._feed, daemon=True).start()
+
+    def _feed(self):
+        from demo import scene
+        proc = self.proc
+        while not self.stopped and proc.poll() is None:
+            t0 = time.time()
+            frame, _ = scene(self.demo_index, t0 + self.demo_index * 7)
+            try:
+                proc.stdin.write(frame.tobytes())
+            except (BrokenPipeError, ValueError):
+                break
+            time.sleep(max(0, 0.1 - (time.time() - t0)))
+
+    def stop(self):
+        self.stopped = True
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        log.info("停止推流 %s", self.path)
+
+
+def sync_live(streams: dict[str, LiveStream], cams: list[dict]):
+    r = client.get("/api/edge/live")
+    if r.status_code != 200:
+        return
+    cfg = r.json()
+    want = {s["path"]: s for s in cfg.get("streams", [])} if cfg.get("publish_url") else {}
+    order = {c["id"]: i for i, c in enumerate(cams)}
+    for path in list(streams):
+        if path not in want or streams[path].key != (want[path]["source"], cfg["publish_url"], cfg["encoder"], cfg["bitrate"]):
+            streams.pop(path).stop()
+    for path, s in want.items():
+        if path not in streams:
+            if not DEMO and not s["source"]:
+                continue
+            streams[path] = LiveStream(s, cfg, order.get(s["id"], 0) % 4 if DEMO else None)
+        streams[path].ensure()
+
+
 # ---------- 主迴圈 ----------
+def apply_ai_settings(ai: dict):
+    global CONF, INTERVAL, BLUR_FACES, MAX_W, CLASS_MAP
+    CONF, INTERVAL = float(ai["conf"]), float(ai["interval"])
+    BLUR_FACES, MAX_W = bool(ai["blur_faces"]), int(ai["max_width"])
+    CLASS_MAP = {**BASE_CLASS_MAP, **(ai.get("class_map") or {})}
+
+
 def main():
     if not KEY:
         raise SystemExit("請設定 EDGE_API_KEY")
-    detector = None
-    if not DEMO:
-        if MODEL_PATH:
-            detector = Detector(MODEL_PATH)
-        else:
-            log.warning("未設定 MODEL_PATH：只上傳畫面，不做 AI 判識")
+    detector, model_sha = None, ""
+    if not DEMO and MODEL_PATH:
+        detector = Detector(MODEL_PATH)  # 伺服器有上傳模型時會被取代
+    streams: dict[str, LiveStream] = {}
     demo_metrics = None
     if DEMO:
         from demo import DemoMetrics, scene
@@ -191,8 +333,17 @@ def main():
         t0 = time.time()
         try:
             if t0 - last_cfg > 30:
-                cams = client.get("/api/edge/cameras").raise_for_status().json()
+                cfg = client.get("/api/edge/config").raise_for_status().json()
+                cams = cfg["cameras"]
+                apply_ai_settings(cfg["ai"])
                 last_cfg = t0
+                if not DEMO:
+                    try:
+                        detector, model_sha = sync_model(cfg["ai"], detector, model_sha)
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("模型更新失敗：%s", e)
+                    if detector is None:
+                        log.warning("尚無 AI 模型：只上傳畫面。請在儀表板「設定 › AI 模型」上傳模型。")
                 if not DEMO:
                     want = {c["id"]: c["rtsp_url"] for c in cams if c["rtsp_url"]}
                     for cid in list(readers):
@@ -214,6 +365,7 @@ def main():
                 if not cam["ai_enabled"]:
                     objects = []
                 post_detection(cam, frame, objects)
+            sync_live(streams, cams)
             if t0 - last_metrics > 15:
                 last_metrics = t0
                 if demo_metrics:

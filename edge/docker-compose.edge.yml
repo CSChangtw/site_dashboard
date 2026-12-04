@@ -1,15 +1,15 @@
 # 工地現場的邊緣 AI 主機（建議 NVIDIA GPU）：
-#   1. 把訓練好的模型放到 ./models/ppe.pt
-#   2. 設定 .env 的 SERVER_URL、EDGE_API_KEY
-#   3. docker compose -f docker-compose.edge.yml up -d
+#   1. 設定 .env 的 SERVER_URL、EDGE_API_KEY
+#   2. docker compose -f docker-compose.edge.yml up -d --build
+#   3. 在儀表板「系統設定 › AI 模型」上傳模型，本機會自動下載到 ./cache
 services:
   edge:
     build: {context: ., args: {WITH_AI: "1"}}
     restart: unless-stopped
     env_file: .env
     environment:
-      MODEL_PATH: /models/ppe.pt
-    volumes: [./models:/models:ro]
+      MODEL_DIR: /cache
+    volumes: [./cache:/cache]
     network_mode: host   # 直接連線工地內網的監視器
     deploy:
       resources:

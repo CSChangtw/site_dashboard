@@ -24,6 +24,19 @@ services:
     ports: ["8000:8000"]
     depends_on: {db: {condition: service_healthy}}
 
+  mediamtx:
+    # 即時影片轉播（RTSP → WebRTC）。上線前請改成測試過的固定版本號
+    image: bluenviron/mediamtx:latest
+    restart: unless-stopped
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: ${SITE_DOMAIN:-}
+    volumes: [./deploy/mediamtx.yml:/mediamtx.yml:ro]
+    ports:
+      - "8554:8554"        # 邊緣主機推流（建議只開放給工地 IP 或走 VPN）
+      - "8189:8189/udp"    # WebRTC 影像
+      - "8189:8189/tcp"    # WebRTC 影像（UDP 被擋時）
+    depends_on: [server]
+
   edge-demo:
     profiles: [demo]
     build: {context: ./edge}
@@ -32,6 +45,7 @@ services:
       SERVER_URL: http://server:8000
       EDGE_API_KEY: ${EDGE_API_KEY}
       DEMO: "1"
+      MODEL_DIR: /tmp/models
     depends_on: [server]
 
   caddy:

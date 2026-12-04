@@ -30,7 +30,7 @@
    <h1 id="finding">載入中…</h1>
    <div class="meta"><span><b>工地</b> <span id="siteName">—</span></span><span><b>工期</b> <span id="siteMonth">—</span></span><span><b>天氣</b> <span id="weather">—</span></span></div>
    <div class="meta small"><span id="conn" class="conn">連線中</span><span id="who"></span>
-    <span class="links"><button class="lnk" id="reportBtn">施工日誌</button><button class="lnk" id="usersBtn" hidden>帳號管理</button><button class="lnk" id="notifBtn">開啟通知</button><button class="lnk" id="logoutBtn">登出</button></span></div>
+    <span class="links"><button class="lnk" id="reportBtn">施工日誌</button><button class="lnk" id="settingsBtn" hidden>系統設定</button><button class="lnk" id="notifBtn">我的通知</button><button class="lnk" id="logoutBtn">登出</button></span></div>
   </div>
   <div class="clock"><div class="big num" id="clk">--:--:--</div><div id="dt"></div></div>
  </div>
@@ -44,14 +44,14 @@
    <div class="setp" id="setp" hidden>
     <div class="srow"><label for="mode">畫面版面</label><select id="mode"><option value="auto">自動（依螢幕寬度）</option><option value="focus">主畫面＋縮圖</option><option value="grid">宮格電視牆</option></select><small>版面只記在這台裝置，方便手機與大螢幕各用各的</small></div>
     <div id="camAdmin">
-     <div class="tbl"><table class="stack"><thead><tr><th>編號</th><th>名稱</th><th>串流位址（RTSP）</th><th>AI</th><th>啟用</th><th></th></tr></thead><tbody id="camT"></tbody></table></div>
+     <div class="tbl"><table class="stack"><thead><tr><th>編號</th><th>名稱</th><th>串流位址（RTSP 主碼流）</th><th>即時影片子碼流（選填）</th><th>AI</th><th>啟用</th><th></th></tr></thead><tbody id="camT"></tbody></table></div>
      <div class="srow"><button class="btn" id="addCam">新增鏡頭</button><small id="camInfo"></small></div>
     </div>
     <p class="small" id="camViewer" hidden>鏡頭的新增、移除與串流位址只有管理員可以修改。</p>
    </div>
    <div id="single"><div class="cam" id="main"></div></div>
    <div class="wall" id="wall" hidden></div>
-   <div class="aibar"><div><div class="st" id="act"></div><div id="tags"></div></div><div class="num conf" id="conf"></div></div>
+   <div class="aibar"><div><div class="st" id="act"></div><div id="tags"></div></div><div class="aiR"><div class="num conf" id="conf"></div><button class="btn" id="liveBtn" hidden>即時影片</button></div></div>
    <div class="thumbs" id="thumbs"></div>
   </div>
   <div class="pan">
@@ -83,6 +83,15 @@
 </section>
 
 <section class="band tight">
+ <div class="wrap">
+  <div class="pan">
+   <div class="ph"><h3 id="wbsTitle">工項進度概估</h3><div class="legend"><span><i style="background:var(--ink);height:8px"></i>概估完成</span><span><i style="background:var(--red);width:3px;height:14px"></i>今日計畫</span></div></div>
+   <div class="wbs" id="wbs"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band tight">
  <div class="wrap grid g3">
   <div class="pan"><div class="ph"><h3>人員：依工種</h3><small>人</small></div><div class="rows" id="trades"></div></div>
   <div class="pan"><div class="ph"><h3>機具：今日稼動率</h3><small>%</small></div><div class="rows" id="equip"></div></div>
@@ -101,5 +110,6 @@
 <dialog id="dlg"><div class="dlgIn"><div class="ph"><h3 id="dlgT"></h3><button class="btn o" id="dlgX">關閉</button></div><div id="dlgB"></div></div></dialog>
 
 <script src="app.js"></script>
+<script src="settings.js"></script>
 </body>
 </html>
