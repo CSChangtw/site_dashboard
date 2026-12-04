@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Web
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, inspect, select, text
+from sqlalchemy import delete, func, inspect, select, text, update
 from sqlalchemy.orm import Session
 
 from . import push, settings, wbs
@@ -21,7 +21,8 @@ from .admin import router as admin_router
 from .hub import hub
 from .auth import ROLES, check_pw, current_user, edge_key, hash_pw, make_token, require, user_from_token
 from .db import DATA_DIR, Base, SessionLocal, engine, get_db
-from .metrics import add_months, dashboard, elapsed_months, risk_dict
+from .admin import MONTH_RE
+from .metrics import add_months, dashboard, elapsed_months, risk_dict, stale_seconds
 from .models import Camera, Detection, Event, MetricSnapshot, ProgressPoint, Risk, Site, User, WorkItem, now
 from .rules import Finding, evaluate, evaluate_metrics, finding, guess_activity
 
@@ -36,6 +37,13 @@ OFFLINE_AFTER = int(os.getenv("CAMERA_OFFLINE_SECONDS", "120"))
 LEVEL_RANK = {"l": 0, "m": 1, "h": 2}
 LEVEL_NAME = {"h": "高", "m": "中", "l": "低"}
 OBJ_CLASSES = {"person", "excavator", "truck", "mixer", "forklift", "crane_load", "lift", "rebar", "formwork", "fire", "smoke"}
+_bg_tasks: set[asyncio.Task] = set()  # 保留背景推播工作的參照，避免執行中被回收
+
+
+def background(coro) -> None:
+    t = asyncio.create_task(coro)
+    _bg_tasks.add(t)
+    t.add_done_callback(_bg_tasks.discard)
 
 
 # ---------- 啟動與示範資料 ----------
@@ -123,7 +131,8 @@ async def offline_watch():
                 log.exception("進度概估更新失敗")
         try:
             with SessionLocal() as db:
-                cut = datetime.now() - timedelta(seconds=OFFLINE_AFTER)
+                interval = settings.get(db, "ai")["interval"]
+                cut = datetime.now() - timedelta(seconds=max(OFFLINE_AFTER, stale_seconds(interval) * 2))
                 recent = datetime.now() - timedelta(hours=1)
                 for c in db.scalars(select(Camera).where(Camera.enabled.is_(True))).all():
                     last = db.scalar(select(func.max(Detection.ts)).where(Detection.camera_id == c.id))
@@ -157,7 +166,8 @@ async def apply_findings(db: Session, findings: list[Finding], cam: Camera | Non
     cid = cam.id if cam else None
     merge_after = now() - timedelta(minutes=RISK_MERGE_MINUTES)
     for f in findings:
-        r = db.scalars(select(Risk).where(Risk.kind == f.kind, Risk.camera_id.is_(cid) if cid is None else Risk.camera_id == cid,
+        r = db.scalars(select(Risk).where(Risk.kind == f.kind, Risk.title == f.title,
+                                          Risk.camera_id.is_(cid) if cid is None else Risk.camera_id == cid,
                                           Risk.status == "open", Risk.updated_at >= merge_after)).first()
         if r:
             r.hits += 1
@@ -177,8 +187,8 @@ async def apply_findings(db: Session, findings: list[Finding], cam: Camera | Non
         for r in created:
             where = f"{cam.code} {cam.name}" if cam else "全區"
             text = f"【{LEVEL_NAME[r.level]}風險】{r.title}\n位置：{where}\n狀況：{r.detail}\n處置：{r.fix}\n負責：{r.owner}"
-            asyncio.create_task(push.dispatch(r.level, f"{LEVEL_NAME[r.level]}風險：{r.title}", text,
-                                              {"risk_id": r.id, "camera": where}))
+            background(push.dispatch(r.level, f"{LEVEL_NAME[r.level]}風險：{r.title}", text,
+                                     {"risk_id": r.id, "camera": where}))
             await hub.send({"type": "risk", "id": r.id, "level": r.level, "title": r.title, "where": where, "detail": r.detail})
     return created
 
@@ -256,6 +266,11 @@ def update_user(uid: int, body: UserPatch, db: Session = Depends(get_db)):
     u = db.get(User, uid)
     if not u:
         raise HTTPException(404, "找不到使用者")
+    losing_admin = u.role == "admin" and u.active and (
+        (body.role is not None and body.role != "admin") or body.active is False)
+    if losing_admin and not db.scalar(select(func.count()).select_from(User).where(
+            User.role == "admin", User.active.is_(True), User.id != u.id)):
+        raise HTTPException(400, "至少需保留一位啟用中的管理員")
     if body.role is not None:
         if body.role not in ROLES:
             raise HTTPException(400, "角色錯誤")
@@ -274,7 +289,7 @@ def update_user(uid: int, body: UserPatch, db: Session = Depends(get_db)):
 class SiteIn(BaseModel):
     name: str | None = None
     address: str | None = None
-    start_month: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}$")
+    start_month: str | None = Field(default=None, pattern=MONTH_RE)
     months: int | None = Field(default=None, ge=1, le=120)
     last_incident: date | None = None
     wind_limit: float | None = Field(default=None, gt=0, le=40)
@@ -292,6 +307,8 @@ def get_site_info(_: User = Depends(current_user), site: Site = Depends(get_site
 def update_site(body: SiteIn, db: Session = Depends(get_db)):
     site = db.get(Site, 1)
     for k, v in body.model_dump(exclude_unset=True).items():
+        if v is None and k != "last_incident":
+            continue  # 只有「上次職災日期」可以清空
         setattr(site, k, v)
     db.commit()
     hub.poke()
@@ -354,7 +371,7 @@ def update_camera(cid: int, body: CameraIn, db: Session = Depends(get_db)):
     c = db.get(Camera, cid)
     if not c:
         raise HTTPException(404, "找不到鏡頭")
-    data = body.model_dump(exclude_unset=True)
+    data = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     if "zones" in data:
         data["zones"] = [z.model_dump() for z in body.zones or []]
     for k, v in data.items():
@@ -370,6 +387,9 @@ def delete_camera(cid: int, db: Session = Depends(get_db)):
     if not c:
         raise HTTPException(404, "找不到鏡頭")
     db.execute(delete(Detection).where(Detection.camera_id == cid))
+    db.execute(update(Risk).where(Risk.camera_id == cid, Risk.status == "open")
+               .values(status="resolved", resolved_at=now(), resolved_by="系統", note=f"鏡頭 {c.code} 已移除"))
+    db.execute(update(Risk).where(Risk.camera_id == cid).values(camera_id=None))
     db.add(Event(level="info", message=f"移除鏡頭 {c.code} {c.name}"))
     db.delete(c)
     db.commit()
@@ -416,19 +436,24 @@ def clean_objects(raw) -> list[dict]:
 async def ingest_detections(meta: str = Form(...), image: UploadFile | None = File(None), db: Session = Depends(get_db)):
     try:
         m = json.loads(meta)
-    except json.JSONDecodeError:
-        raise HTTPException(400, "meta 不是合法 JSON")
-    cam = db.get(Camera, m.get("camera_id")) if m.get("camera_id") else \
-        db.scalars(select(Camera).where(Camera.code == m.get("camera_code"))).first()
+        cid = int(m["camera_id"]) if m.get("camera_id") else None
+    except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
+        raise HTTPException(400, "meta 格式錯誤")
+    cam = db.get(Camera, cid) if cid else \
+        db.scalars(select(Camera).where(Camera.code == str(m.get("camera_code")))).first()
     if not cam:
         raise HTTPException(404, "找不到鏡頭")
+    try:
+        act_conf = min(1.0, max(0.0, float(m.get("activity_conf") or 0)))
+    except (TypeError, ValueError):
+        act_conf = 0.0
     objects = clean_objects(m.get("objects")) if cam.ai_enabled else []
     persons = [o for o in objects if o["cls"] == "person"]
     prev = db.scalar(select(func.max(Detection.ts)).where(Detection.camera_id == cam.id))
     det = Detection(camera_id=cam.id, objects=objects, persons=len(persons),
                     no_helmet=sum(1 for p in persons if p.get("helmet") is False),
                     activity=str(m.get("activity") or guess_activity(objects))[:64] if cam.ai_enabled else "",
-                    activity_conf=float(m.get("activity_conf") or 0))
+                    activity_conf=act_conf)
     db.add(det)
     if prev and cam.ai_enabled:  # 累計各工序作業人時，供進度概估
         dt = min(10.0, max(0.0, (now() - prev).total_seconds()))
@@ -448,9 +473,47 @@ async def ingest_detections(meta: str = Form(...), image: UploadFile | None = Fi
     return {"ok": True, "new_risks": [r.id for r in new]}
 
 
+def _num(v, lo=None, hi=None):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:  # 排除布林與 NaN
+        return None
+    if lo is not None:
+        v = max(lo, v)
+    return min(hi, v) if hi is not None else v
+
+
+def clean_metrics(d: dict) -> dict:
+    """檢查門禁 / IoT 數據的型別，避免一筆格式錯誤的資料讓儀表板無法顯示。"""
+    out: dict = {}
+    if (n := _num(d.get("workers_gate"), 0)) is not None:
+        out["workers_gate"] = int(n)
+    if isinstance(d.get("trades"), dict):
+        out["trades"] = {str(k)[:32]: int(v) for k, v in d["trades"].items() if _num(v, 0) is not None}
+    if isinstance(d.get("equipment"), list):
+        out["equipment"] = [{"name": str(e.get("name", ""))[:64], "util": _num(e.get("util"), 0, 100) or 0,
+                             "status": e.get("status") if e.get("status") in ("running", "idle", "stopped") else "idle"}
+                            for e in d["equipment"] if isinstance(e, dict)]
+    if isinstance(d.get("materials"), list):
+        out["materials"] = [{"name": str(x.get("name", ""))[:64], "stock": _num(x.get("stock"), 0) or 0,
+                             "unit": str(x.get("unit", ""))[:16], "daily_use": _num(x.get("daily_use"), 0) or 0}
+                            for x in d["materials"] if isinstance(x, dict)]
+    c = d.get("concrete")
+    if isinstance(c, dict) and _num(c.get("done"), 0) is not None:
+        out["concrete"] = {"done": _num(c["done"], 0), "plan": _num(c.get("plan"), 0) or 0}
+    w = d.get("weather")
+    if isinstance(w, dict):
+        ww = {k: _num(w.get(k)) for k in ("wind", "temp") if _num(w.get(k)) is not None}
+        if isinstance(w.get("desc"), str):
+            ww["desc"] = w["desc"][:32]
+        out["weather"] = ww
+    if isinstance(d.get("events"), list):
+        out["events"] = [e for e in d["events"] if isinstance(e, dict)][:50]
+    return out
+
+
 @app.post("/api/ingest/metrics", dependencies=[Depends(edge_key)])
-async def ingest_metrics(data: dict, db: Session = Depends(get_db), site: Site = Depends(get_site)):
-    """門禁、IoT、機具、材料數據。欄位見 README。"""
+async def ingest_metrics(raw: dict, db: Session = Depends(get_db), site: Site = Depends(get_site)):
+    """門禁、IoT、機具、材料數據。欄位見說明書第 8 章；格式不符的欄位會被略過。"""
+    data = clean_metrics(raw)
     db.add(MetricSnapshot(data=data))
     done = (data.get("concrete") or {}).get("done")
     if isinstance(done, (int, float)) and done >= 0:
@@ -470,7 +533,7 @@ async def ingest_metrics(data: dict, db: Session = Depends(get_db), site: Site =
 # ---------- 儀表板、風險、進度 ----------
 @app.get("/api/dashboard")
 def get_dashboard(_: User = Depends(current_user), db: Session = Depends(get_db), site: Site = Depends(get_site)):
-    d = dashboard(db, site)
+    d = dashboard(db, site, settings.get(db, "ai")["interval"])
     d["wbs"] = wbs.status(db)
     d["live_enabled"] = settings.get(db, "live")["enabled"]
     d["push_enabled"] = settings.get(db, "notify")["push_enabled"]
@@ -522,7 +585,7 @@ def list_events(limit: int = 100, _: User = Depends(current_user), db: Session =
 
 
 class ProgressIn(BaseModel):
-    month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    month: str = Field(pattern=MONTH_RE)
     plan: float = Field(ge=0, le=100)
     actual: float | None = Field(default=None, ge=0, le=100)
 

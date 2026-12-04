@@ -1,5 +1,5 @@
 // 背景服務：快取頁面外殼（加入主畫面後快速開啟）＋接收推播通知（關閉網頁、鎖定螢幕也收得到）。
-const CACHE = 'site-dash-v2';
+const CACHE = 'site-dash-v3';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'settings.js', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -10,7 +10,8 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/live/') || u.pathname === '/ws') return;
   e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } // 錯誤頁不快取
+    return r;
   }).catch(() => caches.match(e.request)));
 });
 self.addEventListener('push', e => {

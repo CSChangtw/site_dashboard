@@ -18,6 +18,8 @@ from .db import DATA_DIR, get_db
 from .hub import hub
 from .models import Camera, Detection, Event, LineTarget, MetricSnapshot, PushSub, Site, User, WorkItem, now
 
+MONTH_RE = r"^\d{4}-(0[1-9]|1[0-2])$"
+
 router = APIRouter()
 MODEL_DIR = DATA_DIR / "models"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
@@ -261,8 +263,8 @@ class ItemIn(BaseModel):
     unit: str = Field(default="式", max_length=16)
     plan_qty: float = Field(gt=0)
     done_qty: float = Field(default=0, ge=0)
-    start_month: str = Field(pattern=r"^\d{4}-\d{2}$")
-    end_month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    start_month: str = Field(pattern=MONTH_RE)
+    end_month: str = Field(pattern=MONTH_RE)
     source: str = Field(default="manual", pattern="^(manual|concrete|ai)$")
     activity: str = Field(default="", max_length=64)
     rate: float = Field(default=0, ge=0)
@@ -328,7 +330,10 @@ class ActualIn(BaseModel):
 @router.patch("/api/progress/{month}", dependencies=[Depends(require("manager"))])
 def patch_month(month: str, body: ActualIn, db: Session = Depends(get_db)):
     """補登過去月份的實際累計進度（例如估驗結果）。"""
+    import re
     from .models import ProgressPoint
+    if not re.match(MONTH_RE, month):
+        raise HTTPException(400, "月份格式需為 YYYY-MM")
     p = db.scalars(select(ProgressPoint).where(ProgressPoint.month == month)).first()
     if not p:
         raise HTTPException(404, "找不到該月份")

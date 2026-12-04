@@ -63,13 +63,16 @@ def evaluate(objects: list[dict], zones: list[dict] | None = None) -> list[Findi
             out.append(finding("under_load", f"吊物下方 {len(under)} 人"))
             break
 
+    # 畫面中有多台機具時，取風險最高的一台（怪手為高風險），避免被先偵測到的低風險機具蓋掉
+    worst = None
     for m in (o for o in objects if o.get("cls") in MACHINES):
         near = [p for p in persons if _inside(_center(p["box"]), m["box"], pad=0.5)]
         if near:
-            name = MACHINES[m["cls"]]
-            lvl = "h" if m["cls"] == "excavator" else "m"
-            out.append(finding("near_machine", f"{name}周邊 {len(near)} 人", level=lvl))
-            break
+            cand = ("h" if m["cls"] == "excavator" else "m", len(near), MACHINES[m["cls"]])
+            if worst is None or (cand[0] == "h", cand[1]) > (worst[0] == "h", worst[1]):
+                worst = cand
+    if worst:
+        out.append(finding("near_machine", f"{worst[2]}周邊 {worst[1]} 人", level=worst[0]))
 
     for z in zones or []:
         inside = [p for p in persons if _inside(_center(p["box"]), z["box"])]

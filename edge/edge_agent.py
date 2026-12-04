@@ -34,8 +34,9 @@ MODEL_PATH = os.getenv("MODEL_PATH", "")
 CONF = float(os.getenv("CONF", "0.4"))
 BLUR_FACES = os.getenv("BLUR_FACES", "1") == "1"
 MAX_W = int(os.getenv("MAX_WIDTH", "1280"))
-METRICS_FILE = os.getenv("METRICS_FILE", "")
-MODEL_DIR = Path(os.getenv("MODEL_DIR", "./models"))  # 外部程式（門禁、IoT 閘道）寫入的 JSON，定時轉傳
+METRICS_FILE = os.getenv("METRICS_FILE", "")  # 外部程式（門禁、IoT 閘道）寫入的 JSON，定時轉傳
+METRICS_MAX_AGE = float(os.getenv("METRICS_MAX_AGE", "180"))  # 檔案超過幾秒沒更新就不再轉傳（閘道程式可能已停止）
+MODEL_DIR = Path(os.getenv("MODEL_DIR", "./models"))
 # 模型類別名稱 → 系統類別。helmet / head 用於判斷人員是否戴安全帽。
 CLASS_MAP = {
     "person": "person", "worker": "person",
@@ -79,6 +80,8 @@ class Reader(threading.Thread):
                 with self.lock:
                     self.frame, self.ts = f, time.time()
             cap.release()
+            if not self.stop:
+                time.sleep(2)  # 連上後立刻斷線時，避免不停重連
 
     def latest(self):
         with self.lock:
@@ -161,9 +164,10 @@ def encode(frame) -> bytes:
     return buf.tobytes() if ok else b""
 
 
-def post_detection(cam: dict, frame, objects: list[dict]):
+def post_detection(cam: dict, frame, objects: list[dict], blur_objs: list[dict] | None = None):
+    """blur_objs：用來模糊人員頭部的偵測結果（鏡頭關閉 AI 判識時仍會偵測，只用於模糊、不上傳）。"""
     if BLUR_FACES:
-        frame = blur_heads(frame, objects)
+        frame = blur_heads(frame, objects if blur_objs is None else blur_objs)
     meta = {"camera_id": cam["id"], "objects": objects}
     r = client.post("/api/ingest/detections", data={"meta": json.dumps(meta)},
                     files={"image": ("frame.jpg", encode(frame), "image/jpeg")})
@@ -254,10 +258,10 @@ class LiveStream:
     def ensure(self):
         if self.proc and self.proc.poll() is None:
             return
-        if self.proc:
-            log.warning("即時影片 %s 中斷（代碼 %s），重新推流", self.path, self.proc.returncode)
         if time.time() - self.started < 5:
             return  # 避免失敗時快速重試
+        if self.proc:
+            log.warning("即時影片 %s 中斷（代碼 %s），重新推流", self.path, self.proc.returncode)
         self.started = time.time()
         stdin = subprocess.PIPE if self.demo_index is not None else subprocess.DEVNULL
         self.proc = subprocess.Popen(self.cmd, stdin=stdin)
@@ -328,7 +332,8 @@ def main():
         log.info("示範模式：使用模擬畫面與數據")
     readers: dict[int, Reader] = {}
     cams: list[dict] = []
-    last_cfg = last_metrics = 0.0
+    last_cfg = last_metrics = last_infer = last_live = 0.0
+    warned_no_model = False
     while True:
         t0 = time.time()
         try:
@@ -342,8 +347,9 @@ def main():
                         detector, model_sha = sync_model(cfg["ai"], detector, model_sha)
                     except Exception as e:  # noqa: BLE001
                         log.warning("模型更新失敗：%s", e)
-                    if detector is None:
-                        log.warning("尚無 AI 模型：只上傳畫面。請在儀表板「設定 › AI 模型」上傳模型。")
+                    if detector is None and not warned_no_model:
+                        warned_no_model = True
+                        log.warning("尚無 AI 模型：只上傳畫面，且無法模糊人員頭部。請在儀表板「設定 › AI 模型」上傳模型。")
                 if not DEMO:
                     want = {c["id"]: c["rtsp_url"] for c in cams if c["rtsp_url"]}
                     for cid in list(readers):
@@ -353,31 +359,39 @@ def main():
                         if cid not in readers:
                             readers[cid] = Reader(url)
                             readers[cid].start()
-            for i, cam in enumerate(cams):
-                if DEMO:
-                    frame, objects = scene(i % 4, t0 + i * 7)
-                else:
-                    rd = readers.get(cam["id"])
-                    frame = rd.latest() if rd else None
-                    if frame is None:
-                        continue
-                    objects = detector(frame) if (detector and cam["ai_enabled"]) else []
-                if not cam["ai_enabled"]:
-                    objects = []
-                post_detection(cam, frame, objects)
-            sync_live(streams, cams)
+            if t0 - last_infer >= INTERVAL:
+                last_infer = t0
+                for i, cam in enumerate(cams):
+                    if DEMO:
+                        frame, found = scene(i % 4, t0 + i * 7)
+                    else:
+                        rd = readers.get(cam["id"])
+                        frame = rd.latest() if rd else None
+                        if frame is None:
+                            continue
+                        # 關閉 AI 判識的鏡頭仍要偵測人員，才能在上傳前模糊頭部
+                        found = detector(frame) if detector and (cam["ai_enabled"] or BLUR_FACES) else []
+                    post_detection(cam, frame, found if cam["ai_enabled"] else [], found)
+            # 即時影片請求與推論分開排程：推論間隔設得很長時，觀看者也不必久等
+            if time.time() - last_live >= 2:
+                last_live = time.time()
+                sync_live(streams, cams)
             if t0 - last_metrics > 15:
                 last_metrics = t0
                 if demo_metrics:
                     post_metrics(demo_metrics.sample())
                 elif METRICS_FILE and os.path.exists(METRICS_FILE):
-                    with open(METRICS_FILE, encoding="utf-8") as f:
-                        post_metrics(json.load(f))
+                    age = time.time() - os.path.getmtime(METRICS_FILE)
+                    if age > METRICS_MAX_AGE:
+                        log.warning("%s 已 %.0f 秒沒有更新，暫停轉傳（請檢查閘道程式）", METRICS_FILE, age)
+                    else:
+                        with open(METRICS_FILE, encoding="utf-8") as f:
+                            post_metrics(json.load(f))
         except httpx.HTTPError as e:
             log.warning("伺服器連線失敗：%s", e)
         except Exception:  # noqa: BLE001
             log.exception("處理失敗")
-        time.sleep(max(0.2, INTERVAL - (time.time() - t0)))
+        time.sleep(0.5)
 
 
 if __name__ == "__main__":

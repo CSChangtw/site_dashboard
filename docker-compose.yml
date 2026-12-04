@@ -21,7 +21,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://site:${DB_PASSWORD}@db:5432/site
     volumes: [serverdata:/data]
-    ports: ["8000:8000"]
+    # 預設只開放本機（由 Caddy 提供 HTTPS）。Docker 開放的埠不受主機防火牆（ufw）限制，
+    # 區域網路內直接以 http://主機:8000 使用時，才在 .env 設定 SERVER_BIND=0.0.0.0
+    ports: ["${SERVER_BIND:-127.0.0.1}:8000:8000"]
     depends_on: {db: {condition: service_healthy}}
 
   mediamtx:

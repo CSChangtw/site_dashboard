@@ -24,6 +24,17 @@ def elapsed_months(start: date, today: date) -> float:
     return (today - start).days / 30.4375
 
 
+def month_index(start: date, ym: str) -> int:
+    """ym 是開工後第幾個月（開工月為 0）。"""
+    y, m = map(int, ym.split("-"))
+    return (y - start.year) * 12 + (m - start.month)
+
+
+def stale_seconds(interval: float) -> float:
+    """畫面超過多久沒更新視為離線：至少 STALE_SECONDS，且不小於推論間隔的 2 倍加 10 秒。"""
+    return max(STALE_SECONDS, interval * 2 + 10)
+
+
 def _interp(xs, ys, x):
     if x <= xs[0]:
         return ys[0]
@@ -38,25 +49,30 @@ def progress(db: Session, site: Site, today: date | None = None) -> dict:
     """以「進度時間差（Earned Schedule）」估算：
     ES＝計畫曲線達到目前實際進度的時間點；SPI(t)＝ES / 已過時間；預測工期＝計畫工期 / SPI(t)。"""
     today = today or date.today()
-    pts = db.scalars(select(ProgressPoint).order_by(ProgressPoint.month)).all()
     start = month_start(site.start_month)
+    # 以月份定位（開工月結束時 t=1），開工前的資料略過；工期以工地設定為準，逾期月份也照常計算
+    pts = [(month_index(start, p.month) + 1, p) for p in db.scalars(select(ProgressPoint).order_by(ProgressPoint.month)).all()]
+    pts = [(t, p) for t, p in pts if t >= 1]
     if not pts:
         return {"points": [], "start": site.start_month}
-    t_plan = [0.0] + [float(i + 1) for i in range(len(pts))]
-    plan = [0.0] + [p.plan for p in pts]
-    PD = float(len(pts))
-    AT = max(0.0, min(elapsed_months(start, today), PD))
+    t_plan = [0.0] + [float(t) for t, _ in pts]
+    plan = [0.0] + [p.plan for _, p in pts]
+    PD = float(site.months or pts[-1][0])
+    AT = max(0.0, elapsed_months(start, today))
     plan_now = _interp(t_plan, plan, AT)
-    acts = [(i + 1, p.actual) for i, p in enumerate(pts) if p.actual is not None]
+    acts = [(t, p.actual) for t, p in pts if p.actual is not None]
     out = {
         "start": site.start_month,
-        "points": [{"month": p.month, "plan": p.plan, "actual": p.actual} for p in pts],
+        "points": [{"t": t, "month": p.month, "plan": p.plan, "actual": p.actual} for t, p in pts],
         "elapsed": round(AT, 2),
         "plan_now": round(plan_now, 1),
         "actual": None, "gap": None, "spi": None, "forecast_end": None, "planned_end": None,
         "delay_days": None, "forecast": [],
     }
-    planned_end = add_months(start, PD) - timedelta(days=1)
+    k = int(PD)  # 計畫完工日用實際日曆月份計算（平均月長在閏年會差一天）
+    planned_end = date(start.year + (start.month - 1 + k) // 12, (start.month - 1 + k) % 12 + 1, 1) - timedelta(days=1)
+    if PD != k:
+        planned_end = add_months(start, PD) - timedelta(days=1)
     out["planned_end"] = planned_end.isoformat()
     if not acts:
         return out
@@ -72,13 +88,13 @@ def progress(db: Session, site: Site, today: date | None = None) -> dict:
             es = t_plan[i - 1] + f
             break
     else:
-        es = PD
+        es = t_plan[-1]
     spi = es / at if at else 1.0
     pn = _interp(t_plan, plan, at)
     out.update(actual=round(actual, 1), gap=round(actual - pn, 1), spi=round(spi, 3))
     if spi > 0.05:
         fd = PD / spi
-        end = add_months(start, fd) - timedelta(days=1)
+        end = planned_end + timedelta(days=round((fd - PD) * 30.4375))  # 如期時延後天數為 0
         out.update(forecast_end=end.isoformat(), delay_days=(end - planned_end).days)
         # 預測曲線：剩餘工作依 SPI(t) 的速度沿計畫曲線推進
         t = at
@@ -95,9 +111,9 @@ def latest_detection(db: Session, cam_id: int) -> Detection | None:
     return db.scalars(select(Detection).where(Detection.camera_id == cam_id).order_by(Detection.ts.desc()).limit(1)).first()
 
 
-def camera_status(db: Session, c: Camera, ts_now: datetime) -> dict:
+def camera_status(db: Session, c: Camera, ts_now: datetime, stale: float = STALE_SECONDS) -> dict:
     d = latest_detection(db, c.id)
-    online = bool(d and (ts_now - d.ts).total_seconds() <= STALE_SECONDS)
+    online = bool(d and (ts_now - d.ts).total_seconds() <= stale)
     return {
         "id": c.id, "code": c.code, "name": c.name, "ai_enabled": c.ai_enabled, "enabled": c.enabled,
         "online": online, "last_seen": d.ts.isoformat() if d else None,
@@ -119,11 +135,12 @@ def risk_dict(r: Risk, cams: dict[int, Camera]) -> dict:
     }
 
 
-def dashboard(db: Session, site: Site) -> dict:
+def dashboard(db: Session, site: Site, interval: float = 2) -> dict:
     ts_now = datetime.now()
     cams = db.scalars(select(Camera).where(Camera.enabled.is_(True)).order_by(Camera.sort, Camera.id)).all()
     cam_map = {c.id: c for c in db.scalars(select(Camera)).all()}
-    cstat = [camera_status(db, c, ts_now) for c in cams]
+    stale = stale_seconds(interval)
+    cstat = [camera_status(db, c, ts_now, stale) for c in cams]
     live = [c for c in cstat if c["online"] and c["ai_enabled"]]
     persons = sum(c["persons"] for c in live)
     no_helmet = sum(c["no_helmet"] for c in live)
@@ -133,8 +150,11 @@ def dashboard(db: Session, site: Site) -> dict:
     equipment = m.get("equipment") or []
     materials = []
     for x in m.get("materials") or []:
-        use = x.get("daily_use") or 0
-        materials.append({**x, "days": round(x.get("stock", 0) / use, 1) if use else None})
+        if not isinstance(x, dict):  # 舊版未經檢查的資料
+            continue
+        use, stock = x.get("daily_use") or 0, x.get("stock") or 0
+        ok = isinstance(use, (int, float)) and isinstance(stock, (int, float)) and use > 0
+        materials.append({**x, "days": round(stock / use, 1) if ok else None})
 
     open_risks = db.scalars(select(Risk).where(Risk.status == "open")).all()
     open_risks = sorted(open_risks, key=lambda r: (LEVEL_ORDER.get(r.level, 3), -r.updated_at.timestamp()))

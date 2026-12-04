@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .metrics import add_months, month_start
+from .metrics import month_index, month_start
 from .models import DailyStat, ProgressPoint, Site, WorkItem
 
 
@@ -96,8 +96,10 @@ def sync_progress(db: Session, site: Site, today: date | None = None) -> bool:
     existing = {p.month: p for p in db.scalars(select(ProgressPoint)).all()}
     keep = set()
     st = status(db, today)
-    for k in range(site.months):
-        ms = add_months(start, k + 0.5).replace(day=1)
+    # 工期內每月一筆；工程逾期時延伸到本月，實際進度才會持續更新
+    n = max(site.months, month_index(start, today.strftime("%Y-%m")) + 1)
+    ms = start
+    for _ in range(n):
         ym = ms.strftime("%Y-%m")
         me = _next_month(ms) - timedelta(days=1)
         pv = round(sum(i.weight * plan_frac(i, me) for i in items) / tw * 100, 1)
@@ -108,6 +110,7 @@ def sync_progress(db: Session, site: Site, today: date | None = None) -> bool:
         if ms <= today <= me:
             p.actual = st["actual"]
         keep.add(ym)
+        ms = _next_month(ms)
     for ym, p in existing.items():
         if ym not in keep:
             db.delete(p)

@@ -42,6 +42,8 @@ function toast(title, body, lv = 'h') {
 /* ---------- 登入 ---------- */
 function showLogin() {
   token = ''; LS.set('sd_token', '');
+  if (typeof stopLive === 'function') stopLive();
+  if (dlg.open) dlg.close();
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
   $('login').hidden = false; $('lu').focus();
 }
@@ -104,7 +106,7 @@ function render() {
   $('finding').textContent = p1 + '，' + p2;
   document.title = (hi ? `(${hi}) ` : '') + '工地即時資訊儀表板';
   $('siteName').textContent = D.site.name + (D.site.address ? '（' + D.site.address + '）' : '');
-  $('siteMonth').textContent = pg.elapsed != null ? `第 ${Math.min(D.site.months, Math.floor(pg.elapsed) + 1)} / ${D.site.months} 月` : `共 ${D.site.months} 月`;
+  $('siteMonth').textContent = pg.elapsed != null ? `第 ${Math.floor(pg.elapsed) + 1} / ${D.site.months} 月` : `共 ${D.site.months} 月`;
   const w = D.weather;
   $('weather').textContent = w ? `${w.desc || ''} ${fmt(w.temp)}°C　陣風 ${fmt(w.wind)} m/s` : '—';
   $('metAt').textContent = D.metrics_at ? '門禁 / IoT 更新 ' + hm(D.metrics_at) : '尚未收到門禁 / IoT 數據';
@@ -192,7 +194,6 @@ function overlay(c, small) {
 }
 function updateCams() {
   const map = Object.fromEntries(D.cameras.map(c => [c.id, c]));
-  const t = Date.now();
   for (const el of document.querySelectorAll('[data-cid]')) {
     const c = map[el.dataset.cid];
     if (!c || !el.querySelector('.ov')) continue;
@@ -204,8 +205,9 @@ function updateCams() {
     em.hidden = c.online;
     const al = el.parentElement.querySelector('.alert');
     if (al) al.hidden = !D.risks.some(r => r.camera_id === c.id && r.level === 'h');
-    if (c.last_seen) {
-      const img = el.querySelector('img'), src = `/api/cameras/${c.id}/snapshot?token=${encodeURIComponent(token)}&t=${t}`;
+    if (c.last_seen && el.dataset.seen !== c.last_seen) { // 畫面有更新才重新下載，節省手機流量
+      el.dataset.seen = c.last_seen;
+      const img = el.querySelector('img'), src = `/api/cameras/${c.id}/snapshot?token=${encodeURIComponent(token)}&t=${encodeURIComponent(c.last_seen)}`;
       const pre = new Image(); pre.onload = () => { img.src = src; }; pre.src = src;
     }
   }
@@ -230,19 +232,20 @@ function drawS() {
   const dl = pg.delay_days;
   $('sTitle').textContent = dl == null ? '進度 S 曲線' : dl > 0 ? `進度 S 曲線：預測完工延後約 ${dl} 天` : dl < 0 ? `進度 S 曲線：預測提前 ${-dl} 天完工` : '進度 S 曲線：預測如期完工';
   const W = sc.clientWidth, H = sc.clientHeight, L = 40, Rm = W < 520 ? 14 : 24, T = 14, B = 30;
-  const N = pts.length, tmax = Math.max(N, ...(pg.forecast || []).map(p => p[0]));
+  const tt = (p, i) => p.t ?? i + 1;
+  const N = Math.max(...pts.map(tt)), tmax = Math.max(N, ...(pg.forecast || []).map(p => p[0]));
   const X = t => L + t / tmax * (W - L - Rm), Y = v => T + (1 - v / 100) * (H - T - B);
   const path = a => a.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
   let s = '';
   for (const v of [0, 25, 50, 75, 100]) s += `<path d="M${L} ${Y(v)}H${W - Rm}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}%</text>`;
   const step = W < 520 ? 6 : W < 800 ? 4 : 3;
-  for (let k = 0; k < N; k += step) s += `<text x="${X(k + 0.5)}" y="${H - 8}" text-anchor="middle">${esc(W < 520 ? pts[k].month.slice(5) + '月' : pts[k].month.slice(2).replace('-', '/'))}</text>`;
-  const plan = [[0, 0], ...pts.map((p, i) => [i + 1, p.plan])];
+  pts.forEach((p, i) => { if (i % step === 0) s += `<text x="${X(tt(p, i) - 0.5)}" y="${H - 8}" text-anchor="middle">${esc(W < 520 ? p.month.slice(5) + '月' : p.month.slice(2).replace('-', '/'))}</text>`; });
+  const plan = [[0, 0], ...pts.map((p, i) => [tt(p, i), p.plan])];
   s += `<path d="${path(plan)}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="6 5"/>`;
   if (pg.elapsed != null) s += `<path d="M${X(pg.elapsed)} ${T}V${H - B}" stroke="var(--mut)" stroke-dasharray="3 4"/><text x="${X(pg.elapsed) + 5}" y="${T + 12}">今天</text>`;
   if (pg.forecast && pg.forecast.length) s += `<path d="${path(pg.forecast)}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
   const act = [[0, 0]];
-  pts.forEach((p, i) => { if (p.actual != null) act.push([Math.min(i + 1, pg.elapsed ?? i + 1), p.actual]); });
+  pts.forEach((p, i) => { if (p.actual != null) act.push([Math.min(tt(p, i), pg.elapsed ?? tt(p, i)), p.actual]); });
   if (act.length > 1) {
     const [lt, lv] = act[act.length - 1];
     s += `<path d="${path(act)}L${X(lt)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="var(--ink)" opacity=".08"/><path d="${path(act)}" fill="none" stroke="var(--ink)" stroke-width="3"/><circle cx="${X(lt)}" cy="${Y(lv)}" r="5" fill="var(--ink)"/>`;
@@ -401,7 +404,7 @@ currentSub().then(s => { pushOn = !!s; }).catch(() => {});
 let live = null;
 function stopLive() {
   if (!live) return;
-  clearInterval(live.timer); live.stopped = true;
+  live.stopped = true; clearInterval(live.timer);
   try { if (live.pc) live.pc.close(); } catch (e) { /* 已關閉 */ }
   if (live.session) fetch(live.session, { method: 'DELETE' }).catch(() => {});
   live = null;
@@ -421,6 +424,7 @@ async function startLive(c) {
   let r;
   try { r = await api(`/api/cameras/${c.id}/live`, { method: 'POST' }); }
   catch (e) { say(e.message); return; }
+  if (L.stopped) return; // 等待期間已關閉視窗：不再續約，讓邊緣主機 90 秒後停止推流
   L.timer = setInterval(() => api(`/api/cameras/${c.id}/live`, { method: 'POST' }).catch(() => {}), 30000);
   const pc = L.pc = new RTCPeerConnection();
   pc.addTransceiver('video', { direction: 'recvonly' });
@@ -430,6 +434,7 @@ async function startLive(c) {
     if (pc.connectionState === 'failed') say('影像連線失敗：請管理員確認防火牆已開放 8189（UDP/TCP）。');
   };
   await pc.setLocalDescription(await pc.createOffer());
+  if (L.stopped) return;
   await new Promise(res => {
     if (pc.iceGatheringState === 'complete') return res();
     const t = setTimeout(res, 2500);
@@ -442,6 +447,7 @@ async function startLive(c) {
     catch (e) { say('無法連到影像伺服器'); return; }
     if (resp.status === 201) {
       L.session = sessionUrl(r.whep, resp.headers.get('Location'));
+      if (L.stopped) { fetch(L.session, { method: 'DELETE' }).catch(() => {}); return; }
       await pc.setRemoteDescription({ type: 'answer', sdp: await resp.text() });
       say('接收影像中…');
       return;
