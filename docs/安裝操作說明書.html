@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工地即時資訊儀表板 安裝操作說明書 版本 1.1</title>
+<style>
+:root{--ink:#1d2330;--mut:#5b6475;--line:#d9dee7;--bg:#fff;--soft:#f5f7fa;--acc:#e0a100;--acc2:#1f4e8c;--code:#0f1724}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header#title-block-header{background:#1d2330;color:#fff;padding:40px 24px 32px;border-bottom:6px solid var(--acc)}
+header#title-block-header>*{max-width:1180px;margin-left:auto;margin-right:auto}
+h1.title{margin:0;font-size:clamp(26px,4vw,36px);letter-spacing:.02em}
+p.subtitle{margin:6px auto 0;color:#c8cfdb;font-size:18px}
+.wrap{display:grid;grid-template-columns:280px minmax(0,1fr);gap:40px;max-width:1180px;margin:0 auto;padding:0 24px}
+nav#TOC{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:24px 0;font-size:14px}
+nav#TOC .toch{display:block;margin:0 0 8px;font-size:14px;font-weight:700;margin-bottom:8px;color:var(--mut)}
+nav#TOC ul{list-style:none;margin:0;padding:0}
+nav#TOC ul ul{padding-left:14px;margin:2px 0 8px;border-left:2px solid var(--line)}
+nav#TOC a{display:block;padding:3px 8px;color:var(--ink);text-decoration:none;border-radius:4px}
+nav#TOC a:hover{background:var(--soft)}
+nav#TOC>ul>li>a{font-weight:600}
+main{min-width:0;padding:8px 0 80px}
+h1{font-size:26px;margin:56px 0 16px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+main h2{font-size:20px;margin:36px 0 12px;color:var(--acc2)}
+h1 .header-section-number,h2 .header-section-number{display:none}
+p,li{max-width:78ch}
+a{color:var(--acc2)}
+code{font:0.9em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;word-break:break-word}
+pre{background:var(--code);color:#e6edf3;padding:14px 16px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.55}
+pre code{background:none;padding:0;color:inherit;word-break:normal}
+.table-wrap{overflow-x:auto;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
+thead th{background:var(--soft);white-space:nowrap}
+tbody tr:nth-child(even){background:#fafbfc}
+blockquote{margin:16px 0;padding:10px 16px;border-left:4px solid var(--acc);background:#fff8e1}
+.totop{position:fixed;right:18px;bottom:18px;background:var(--ink);color:#fff;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;text-decoration:none;font-size:20px;box-shadow:0 2px 8px #0003}
+@media (max-width:900px){
+  .wrap{display:block;padding:0 16px}
+  nav#TOC{position:static;max-height:none;border-bottom:1px solid var(--line);margin-bottom:8px}
+  nav#TOC ul ul{display:none}
+  nav#TOC>ul{columns:2;column-gap:16px}
+  body{font-size:15.5px}
+  h1{font-size:22px;margin-top:40px}
+  table{font-size:14px}
+}
+@media (max-width:480px){nav#TOC>ul{columns:1}}
+@media print{
+  .wrap{display:block}
+  nav#TOC{position:static;max-height:none;page-break-after:always}
+  .totop{display:none}
+  header#title-block-header{background:none;color:var(--ink);border-bottom:2px solid var(--ink)}
+  p.subtitle{color:var(--mut)}
+  pre{background:#f3f4f6;color:#111;white-space:pre-wrap}
+  h1{page-break-before:always}
+  table,pre{page-break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header id="title-block-header"><h1 class="title">工地即時資訊儀表板
+安裝操作說明書</h1><p class="subtitle">版本 1.1</p></header>
+<div class="wrap">
+<nav id="TOC" aria-label="目錄"><h2 class="toch">目錄</h2>
+<ul>
+<li><a href="#系統概述" id="toc-系統概述">1 系統概述</a>
+<ul>
+<li><a href="#系統用途" id="toc-系統用途">1.1 系統用途</a></li>
+<li><a href="#系統架構" id="toc-系統架構">1.2 系統架構</a></li>
+<li><a href="#使用者角色" id="toc-使用者角色">1.3 使用者角色</a></li>
+</ul></li>
+<li><a href="#硬體與網路規格建議" id="toc-硬體與網路規格建議">2
+硬體與網路規格建議</a>
+<ul>
+<li><a href="#邊緣-ai-主機" id="toc-邊緣-ai-主機">2.1 邊緣 AI
+主機</a></li>
+<li><a href="#儀表板伺服器" id="toc-儀表板伺服器">2.2
+儀表板伺服器</a></li>
+<li><a href="#監視器" id="toc-監視器">2.3 監視器</a></li>
+<li><a href="#工地網路與頻寬" id="toc-工地網路與頻寬">2.4
+工地網路與頻寬</a></li>
+<li><a href="#其他設備選用" id="toc-其他設備選用">2.5
+其他設備（選用）</a></li>
+</ul></li>
+<li><a href="#安裝前準備清單" id="toc-安裝前準備清單">3
+安裝前準備清單</a></li>
+<li><a href="#儀表板伺服器安裝" id="toc-儀表板伺服器安裝">4
+儀表板伺服器安裝</a>
+<ul>
+<li><a href="#安裝-docker" id="toc-安裝-docker">4.1 安裝 Docker</a></li>
+<li><a href="#取得程式並設定" id="toc-取得程式並設定">4.2
+取得程式並設定</a></li>
+<li><a href="#設定網域" id="toc-設定網域">4.3 設定網域</a></li>
+<li><a href="#啟動" id="toc-啟動">4.4 啟動</a></li>
+<li><a href="#首次登入後" id="toc-首次登入後">4.5 首次登入後</a></li>
+</ul></li>
+<li><a href="#邊緣-ai-主機安裝" id="toc-邊緣-ai-主機安裝">5 邊緣 AI
+主機安裝</a>
+<ul>
+<li><a href="#x86-主機nvidia-顯示卡" id="toc-x86-主機nvidia-顯示卡">5.1
+x86 主機（NVIDIA 顯示卡）</a></li>
+<li><a href="#jetson-orin-主機" id="toc-jetson-orin-主機">5.2 Jetson
+Orin 主機</a></li>
+<li><a href="#確認" id="toc-確認">5.3 確認</a></li>
+</ul></li>
+<li><a href="#監視器設定" id="toc-監視器設定">6 監視器設定</a>
+<ul>
+<li><a href="#攝影機端設定" id="toc-攝影機端設定">6.1
+攝影機端設定</a></li>
+<li><a href="#常見廠牌的-rtsp-位址" id="toc-常見廠牌的-rtsp-位址">6.2
+常見廠牌的 RTSP 位址</a></li>
+<li><a href="#在儀表板新增鏡頭" id="toc-在儀表板新增鏡頭">6.3
+在儀表板新增鏡頭</a></li>
+<li><a href="#禁區設定" id="toc-禁區設定">6.4 禁區設定</a></li>
+</ul></li>
+<li><a href="#ai-模型" id="toc-ai-模型">7 AI 模型</a>
+<ul>
+<li><a href="#模型格式與類別" id="toc-模型格式與類別">7.1
+模型格式與類別</a></li>
+<li><a href="#取得模型的方式" id="toc-取得模型的方式">7.2
+取得模型的方式</a></li>
+<li><a href="#用本工地畫面訓練模型" id="toc-用本工地畫面訓練模型">7.3
+用本工地畫面訓練模型</a></li>
+<li><a href="#上傳與更新模型" id="toc-上傳與更新模型">7.4
+上傳與更新模型</a></li>
+<li><a href="#判識參數" id="toc-判識參數">7.5 判識參數</a></li>
+<li><a href="#風險規則" id="toc-風險規則">7.6 風險規則</a></li>
+</ul></li>
+<li><a href="#門禁與-iot-數據串接" id="toc-門禁與-iot-數據串接">8 門禁與
+IoT 數據串接</a>
+<ul>
+<li><a href="#資料格式" id="toc-資料格式">8.1 資料格式</a></li>
+<li><a href="#上傳方式" id="toc-上傳方式">8.2 上傳方式</a></li>
+<li><a href="#閘道範例程式" id="toc-閘道範例程式">8.3
+閘道範例程式</a></li>
+<li><a href="#確認-1" id="toc-確認-1">8.4 確認</a></li>
+</ul></li>
+<li><a href="#推播通知" id="toc-推播通知">9 推播通知</a>
+<ul>
+<li><a href="#手機推播web-push" id="toc-手機推播web-push">9.1
+手機推播（Web Push）</a></li>
+<li><a href="#line-官方帳號" id="toc-line-官方帳號">9.2 LINE
+官方帳號</a></li>
+<li><a href="#通用-webhook" id="toc-通用-webhook">9.3 通用
+Webhook</a></li>
+</ul></li>
+<li><a href="#即時影片" id="toc-即時影片">10 即時影片</a>
+<ul>
+<li><a href="#原理" id="toc-原理">10.1 原理</a></li>
+<li><a href="#設定步驟" id="toc-設定步驟">10.2 設定步驟</a></li>
+<li><a href="#安全建議" id="toc-安全建議">10.3 安全建議</a></li>
+<li><a href="#常見問題" id="toc-常見問題">10.4 常見問題</a></li>
+</ul></li>
+<li><a href="#進度概估" id="toc-進度概估">11 進度概估</a>
+<ul>
+<li><a href="#計算方式" id="toc-計算方式">11.1 計算方式</a></li>
+<li><a href="#建立工項" id="toc-建立工項">11.2 建立工項</a></li>
+<li><a href="#生產力每人時完成量的校正"
+id="toc-生產力每人時完成量的校正">11.3
+生產力（每人時完成量）的校正</a></li>
+<li><a href="#日常回報" id="toc-日常回報">11.4 日常回報</a></li>
+<li><a href="#補登過去月份" id="toc-補登過去月份">11.5
+補登過去月份</a></li>
+</ul></li>
+<li><a href="#日常操作" id="toc-日常操作">12 日常操作</a>
+<ul>
+<li><a href="#首頁畫面說明" id="toc-首頁畫面說明">12.1
+首頁畫面說明</a></li>
+<li><a href="#處置風險工地主管" id="toc-處置風險工地主管">12.2
+處置風險（工地主管）</a></li>
+<li><a href="#施工日誌" id="toc-施工日誌">12.3 施工日誌</a></li>
+</ul></li>
+<li><a href="#維護" id="toc-維護">13 維護</a>
+<ul>
+<li><a href="#備份" id="toc-備份">13.1 備份</a></li>
+<li><a href="#更新版本" id="toc-更新版本">13.2 更新版本</a></li>
+<li><a href="#查看記錄" id="toc-查看記錄">13.3 查看記錄</a></li>
+<li><a href="#常見問題-1" id="toc-常見問題-1">13.4 常見問題</a></li>
+</ul></li>
+<li><a href="#資訊安全與個資保護" id="toc-資訊安全與個資保護">14
+資訊安全與個資保護</a></li>
+<li><a href="#驗收檢查表" id="toc-驗收檢查表">15 驗收檢查表</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="系統概述">1 系統概述</h1>
+<h2 id="系統用途">1.1 系統用途</h2>
+<p>工地即時資訊儀表板把工地監視器、門禁、IoT
+感測器與工程進度整合在同一個畫面。它能：</p>
+<ul>
+<li>由 AI
+判識監視器畫面中的人員（是否戴安全帽）、機具、材料、吊物與禁區</li>
+<li>即時顯示在場人數、機具稼動、材料存量、混凝土澆置量與天氣</li>
+<li>依規則自動開立風險、推播告警、追蹤處置與結案</li>
+<li>以工項權重概估實際進度，預測完工日</li>
+<li>在電腦、手機、工務所大螢幕上自動調整版面，並可觀看即時影片</li>
+</ul>
+<h2 id="系統架構">1.2 系統架構</h2>
+<pre><code> 工地現場                                   雲端或公司機房
+ ┌──────────────────────────┐             ┌──────────────────────────────────┐
+ │ 監視器（RTSP）──┐         │             │ Caddy（HTTPS）                     │
+ │ 門禁系統 ───────┤ 邊緣 AI │  上傳結果   │   ├─ 儀表板伺服器（API、規則、推播） │
+ │ 風速計 ─────────┤ 主機    │ ──────────► │   │     └─ PostgreSQL 資料庫         │
+ │ 地磅 / 材料表 ──┘         │  即時影片   │   └─ MediaMTX（即時影片轉播）       │
+ │                           │ ──────────► │                                    │
+ └──────────────────────────┘             └───────────────┬──────────────────┘
+                                                          │ HTTPS / WebRTC
+                                           電腦、手機（App）、工務所電視牆</code></pre>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>元件</th>
+<th>安裝位置</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>邊緣 AI 主機</td>
+<td>工地工務所</td>
+<td>讀取監視器、AI 判識、人臉模糊、上傳結果；有人觀看時推送即時影片</td>
+</tr>
+<tr class="even">
+<td>儀表板伺服器</td>
+<td>雲端主機或公司機房</td>
+<td>帳號權限、資料庫、風險規則、進度計算、推播、網頁</td>
+</tr>
+<tr class="odd">
+<td>MediaMTX</td>
+<td>與伺服器同一台</td>
+<td>把邊緣主機推上來的影像轉成瀏覽器可播放的 WebRTC</td>
+</tr>
+<tr class="even">
+<td>Caddy</td>
+<td>與伺服器同一台</td>
+<td>自動申請 HTTPS 憑證、轉送網頁與影像</td>
+</tr>
+</tbody>
+</table>
+<p>邊緣主機只會「主動連出」到伺服器，工地端<strong>不需要固定
+IP</strong>，也不必在工地路由器開放任何連入埠。</p>
+<h2 id="使用者角色">1.3 使用者角色</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>角色</th>
+<th>適用對象</th>
+<th>可以做的事</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>管理員</td>
+<td>系統負責人、資訊人員</td>
+<td>全部功能，包括系統設定、鏡頭設定、帳號管理</td>
+</tr>
+<tr class="even">
+<td>工地主管</td>
+<td>工地主任、職安人員、工程師</td>
+<td>查看全部資料、處置風險、回報工項完成量、補登進度</td>
+</tr>
+<tr class="odd">
+<td>唯讀</td>
+<td>業主、監造、分包商</td>
+<td>查看儀表板、即時影片、施工日誌（看不到鏡頭帳密）</td>
+</tr>
+</tbody>
+</table>
+<h1 id="硬體與網路規格建議">2 硬體與網路規格建議</h1>
+<h2 id="邊緣-ai-主機">2.1 邊緣 AI 主機</h2>
+<p>主要負載是「持續解碼所有監視器串流」與「AI 推論」。依鏡頭數選擇：</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>等級</th>
+<th>鏡頭數</th>
+<th>建議規格</th>
+<th>備註</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>小型</td>
+<td>1–4 路</td>
+<td>NVIDIA Jetson Orin Nano 8GB（JetPack 6），或 Intel Core i5（第 12
+代以上）＋16 GB 記憶體＋512 GB SSD</td>
+<td>無獨立顯示卡時以 CPU 推論，建議推論間隔 3 秒以上</td>
+</tr>
+<tr class="even">
+<td>中型</td>
+<td>5–16 路</td>
+<td>Intel Core i7-13700 / AMD Ryzen 7 7700 以上、32 GB 記憶體、NVIDIA
+RTX 4060 8 GB 以上、1 TB NVMe SSD、2 埠網卡</td>
+<td>最常見配置；可同時處理 16 路 1080p–4MP，每 2 秒推論一次</td>
+</tr>
+<tr class="odd">
+<td>大型</td>
+<td>17–32 路</td>
+<td>Intel Core i9 / AMD Ryzen 9、64 GB 記憶體、NVIDIA RTX 4070 Ti 12 GB
+以上、2 TB NVMe SSD</td>
+<td>32 路建議把攝影機幀率設為 10–15 fps 以降低解碼負載</td>
+</tr>
+</tbody>
+</table>
+<p>共通要求：</p>
+<ul>
+<li>作業系統：Ubuntu Server 22.04 或 24.04 LTS（x86_64）；Jetson 使用
+JetPack 6</li>
+<li>工業環境：工地粉塵多、溫度高，建議使用工業電腦或加裝防塵濾網，放在有冷氣的工務所，工作溫度
+0–40 °C</li>
+<li>不斷電：UPS 1000 VA 以上、可支撐 15 分鐘，並與 PoE
+交換器、路由器共用</li>
+<li>網路：一個網卡接監視器網段（PoE 交換器），一個接對外網路（或使用
+VLAN 區隔）</li>
+</ul>
+<h2 id="儀表板伺服器">2.2 儀表板伺服器</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>規模</th>
+<th>建議規格</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>單一工地、16 路以內</td>
+<td>雲端虛擬主機 4 vCPU、8 GB 記憶體、100 GB SSD（如 AWS EC2
+t3.xlarge、GCP e2-standard-4、Azure B4ms，或中華電信 hicloud 同級）</td>
+</tr>
+<tr class="even">
+<td>同時觀看即時影片超過 8 路</td>
+<td>8 vCPU、16 GB 記憶體；對外頻寬依「觀看路數 × 4 Mbps」估算</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>作業系統：Ubuntu Server 24.04 LTS</li>
+<li>需要一個網域（例如
+<code>dashboard.公司網域.com.tw</code>），以便自動申請 HTTPS 憑證</li>
+<li>防火牆開放：</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>埠號</th>
+<th>協定</th>
+<th>用途</th>
+<th>開放對象</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>80、443</td>
+<td>TCP</td>
+<td>網頁、API、HTTPS 憑證申請</td>
+<td>所有人</td>
+</tr>
+<tr class="even">
+<td>8189</td>
+<td>UDP 與 TCP</td>
+<td>即時影片（WebRTC）</td>
+<td>所有人</td>
+</tr>
+<tr class="odd">
+<td>8554</td>
+<td>TCP</td>
+<td>邊緣主機推送即時影片</td>
+<td>僅限工地 IP 或 VPN</td>
+</tr>
+<tr class="even">
+<td>22</td>
+<td>TCP</td>
+<td>主機維護</td>
+<td>僅限公司 IP</td>
+</tr>
+</tbody>
+</table>
+<h2 id="監視器">2.3 監視器</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>項目</th>
+<th>建議規格</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>解析度</td>
+<td>400 萬畫素（2560×1440）以上；人員距離鏡頭 30 公尺以上的區域建議 800
+萬畫素</td>
+</tr>
+<tr class="even">
+<td>編碼</td>
+<td>必須支援
+<strong>H.264</strong>（即時影片在瀏覽器播放需要）；主碼流可用 H.265
+但子碼流須為 H.264</td>
+</tr>
+<tr class="odd">
+<td>協定</td>
+<td>RTSP、ONVIF Profile S</td>
+</tr>
+<tr class="even">
+<td>防護</td>
+<td>IP66 / IP67 防水防塵、IK10 防撞（低處安裝時）</td>
+</tr>
+<tr class="odd">
+<td>夜視</td>
+<td>紅外線 30–50 公尺；有夜間施工時建議全彩夜視</td>
+</tr>
+<tr class="even">
+<td>寬動態</td>
+<td>WDR 120 dB 以上（逆光的出入口、樓板邊緣）</td>
+</tr>
+<tr class="odd">
+<td>供電</td>
+<td>PoE（802.3af / at），每台約 7–13 W</td>
+</tr>
+</tbody>
+</table>
+<p>鏡頭選擇與安裝：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>位置</th>
+<th>鏡頭焦距</th>
+<th>安裝建議</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>工地出入口、卸貨區</td>
+<td>2.8–4 mm 廣角</td>
+<td>高度 3–4 公尺，俯角 30–40°，涵蓋閘門與車道</td>
+</tr>
+<tr class="even">
+<td>樓板作業面</td>
+<td>4–6 mm</td>
+<td>裝在上一層樓板邊或臨時支架，俯角 40–60°</td>
+</tr>
+<tr class="odd">
+<td>吊掛區</td>
+<td>2.8–12 mm 變焦</td>
+<td>正對吊運路線，涵蓋吊物下方地面</td>
+</tr>
+<tr class="even">
+<td>塔吊俯視</td>
+<td>2.8–4 mm 廣角</td>
+<td>裝在塔吊大臂或駕駛室下方，以 5 GHz 無線橋接或光纖回傳</td>
+</tr>
+<tr class="odd">
+<td>機電、地下室</td>
+<td>2.8 mm</td>
+<td>低照度型號</td>
+</tr>
+</tbody>
+</table>
+<p>AI 判識的畫面條件：人員在畫面中的高度至少 <strong>60
+像素</strong>、頭部至少 <strong>20
+像素</strong>，才能可靠判斷安全帽。安裝後請在儀表板確認遠處人員的辨識框是否穩定。</p>
+<h2 id="工地網路與頻寬">2.4 工地網路與頻寬</h2>
+<p>工地上傳頻寬估算：</p>
+<table>
+<thead>
+<tr class="header">
+<th>項目</th>
+<th>每路頻寬</th>
+<th>16 路合計</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>AI 標註畫面（1280 寬、每 2 秒一張）</td>
+<td>約 0.3–0.6 Mbps</td>
+<td>約 5–10 Mbps</td>
+</tr>
+<tr class="even">
+<td>即時影片（子碼流 720p）</td>
+<td>約 0.5–1 Mbps</td>
+<td>只計算同時觀看的路數</td>
+</tr>
+<tr class="odd">
+<td>即時影片（主碼流 4MP）</td>
+<td>約 2–4 Mbps</td>
+<td>只計算同時觀看的路數</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>建議：光纖上傳 40 Mbps 以上；無法拉光纖時用 5G
+分享器（吃到飽方案）</li>
+<li>頻寬不足時，可在「系統設定 › AI 模型」把上傳畫面寬度降為
+960、推論間隔調為 3–5 秒，並在「即時影片」把同時觀看上限調低</li>
+<li>監視器網段建議與辦公網路分開（獨立 PoE 交換器或
+VLAN），並修改所有監視器的預設密碼</li>
+</ul>
+<h2 id="其他設備選用">2.5 其他設備（選用）</h2>
+<table>
+<thead>
+<tr class="header">
+<th>設備</th>
+<th>規格建議</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>門禁閘門</td>
+<td>人臉辨識或 RFID，具 API 或資料匯出功能</td>
+<td>在場人數、工種</td>
+</tr>
+<tr class="even">
+<td>風速計</td>
+<td>RS-485（Modbus RTU）介面，裝於塔吊頂端</td>
+<td>強風告警</td>
+</tr>
+<tr class="odd">
+<td>USB 轉 RS-485</td>
+<td>FTDI 或 CH340 晶片</td>
+<td>邊緣主機讀取風速計</td>
+</tr>
+<tr class="even">
+<td>地磅 / 預拌車送貨單</td>
+<td>可匯出 CSV</td>
+<td>混凝土澆置量、進度概估</td>
+</tr>
+</tbody>
+</table>
+<h1 id="安裝前準備清單">3 安裝前準備清單</h1>
+<table>
+<thead>
+<tr class="header">
+<th>項目</th>
+<th>負責</th>
+<th>完成</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>申請網域並可設定 DNS</td>
+<td>資訊</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>雲端主機開好，取得對外 IP</td>
+<td>資訊</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>工地網路（光纖或 5G）開通</td>
+<td>工地</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>監視器安裝完成，記錄每台 IP、帳號、密碼</td>
+<td>工地 / 監視器廠商</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>邊緣 AI 主機到貨並安裝 Ubuntu</td>
+<td>資訊</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>準備工項清單（名稱、權重、數量、起訖月份）</td>
+<td>工務</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>申請 LINE 官方帳號（若要用 LINE 推播）</td>
+<td>職安 / 資訊</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>工地出入口張貼「影像監控與個資告知」</td>
+<td>職安</td>
+<td>☐</td>
+</tr>
+</tbody>
+</table>
+<h1 id="儀表板伺服器安裝">4 儀表板伺服器安裝</h1>
+<h2 id="安裝-docker">4.1 安裝 Docker</h2>
+<p>以有 sudo 權限的帳號登入伺服器：</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt update <span class="kw">&amp;&amp;</span> <span class="fu">sudo</span> apt <span class="at">-y</span> upgrade</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> https://get.docker.com <span class="kw">|</span> <span class="fu">sudo</span> sh</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> usermod <span class="at">-aG</span> docker <span class="va">$USER</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 登出再登入，讓群組設定生效</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> <span class="at">--version</span> <span class="kw">&amp;&amp;</span> <span class="ex">docker</span> compose version</span></code></pre></div>
+<h2 id="取得程式並設定">4.2 取得程式並設定</h2>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 方式一：從公司 Git 儲存庫</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone <span class="op">&lt;</span>儲存庫網址<span class="op">&gt;</span> site-dashboard</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 方式二：上傳壓縮檔後解壓</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="fu">tar</span> xzf site-dashboard.tar.gz</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> site-dashboard</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> .env.example .env</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">openssl</span> rand <span class="at">-hex</span> 32    <span class="co"># 產生隨機字串，用於 SECRET_KEY</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="ex">openssl</span> rand <span class="at">-hex</span> 32    <span class="co"># 再產生一組，用於 EDGE_API_KEY</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="fu">nano</span> .env</span></code></pre></div>
+<p><code>.env</code> 必填欄位：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>欄位</th>
+<th>說明</th>
+<th>範例</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SECRET_KEY</td>
+<td>登入憑證加密金鑰，隨機字串</td>
+<td>（openssl 產生）</td>
+</tr>
+<tr class="even">
+<td>DB_PASSWORD</td>
+<td>資料庫密碼</td>
+<td>（自訂強密碼）</td>
+</tr>
+<tr class="odd">
+<td>ADMIN_USER / ADMIN_PASSWORD</td>
+<td>第一次啟動時建立的管理員</td>
+<td>admin / 至少 8 碼</td>
+</tr>
+<tr class="even">
+<td>EDGE_API_KEY</td>
+<td>邊緣主機上傳金鑰，伺服器與邊緣主機須相同</td>
+<td>（openssl 產生）</td>
+</tr>
+<tr class="odd">
+<td>SITE_NAME</td>
+<td>工程名稱</td>
+<td>○○住宅新建工程</td>
+</tr>
+<tr class="even">
+<td>SITE_DOMAIN</td>
+<td>網域</td>
+<td>dashboard.example.com</td>
+</tr>
+<tr class="odd">
+<td>PUBLIC_URL</td>
+<td>對外網址</td>
+<td>https://dashboard.example.com</td>
+</tr>
+<tr class="even">
+<td>CONTACT_EMAIL</td>
+<td>管理者信箱（手機推播規範要求）</td>
+<td>it@example.com</td>
+</tr>
+<tr class="odd">
+<td>SEED_DEMO</td>
+<td>正式上線請設 0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="設定網域">4.3 設定網域</h2>
+<p>在網域服務商的 DNS 設定中新增一筆 A 紀錄，把 <code>SITE_DOMAIN</code>
+指向伺服器對外 IP。用下列指令確認已生效：</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">nslookup</span> dashboard.example.com</span></code></pre></div>
+<h2 id="啟動">4.4 啟動</h2>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose <span class="at">--profile</span> https up <span class="at">-d</span> <span class="at">--build</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose ps              <span class="co"># 每個服務都應為 running / healthy</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose logs <span class="at">-f</span> server  <span class="co"># 看到 Application startup complete 即完成</span></span></code></pre></div>
+<p>Caddy 會在第一次連線時自動向 Let’s Encrypt 申請憑證，約需 1
+分鐘。之後用瀏覽器開啟 <code>https://你的網域</code>，以
+<code>.env</code> 設定的管理員帳號登入。</p>
+<h2 id="首次登入後">4.5 首次登入後</h2>
+<ol type="1">
+<li><strong>系統設定 ›
+帳號</strong>：在自己那一列輸入新密碼，修改預設密碼</li>
+<li><strong>系統設定 ›
+工地資料</strong>：填寫工程名稱、開工月份、工期、上次職災日期、塔吊停機風速、監視器上限；確認「對外網址」與「管理者聯絡信箱」</li>
+<li><strong>系統設定 › 帳號</strong>：建立工地主管與唯讀帳號</li>
+<li>依第 5–10 章完成邊緣主機、監視器、AI 模型、門禁 /
+IoT、推播與進度工項設定</li>
+</ol>
+<h1 id="邊緣-ai-主機安裝">5 邊緣 AI 主機安裝</h1>
+<h2 id="x86-主機nvidia-顯示卡">5.1 x86 主機（NVIDIA 顯示卡）</h2>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. 顯示卡驅動</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt update <span class="kw">&amp;&amp;</span> <span class="fu">sudo</span> ubuntu-drivers install</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> reboot</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">nvidia-smi</span>          <span class="co"># 看到顯示卡型號即成功</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Docker</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> https://get.docker.com <span class="kw">|</span> <span class="fu">sudo</span> sh</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> usermod <span class="at">-aG</span> docker <span class="va">$USER</span>   <span class="co"># 登出再登入</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. NVIDIA Container Toolkit（讓 Docker 使用顯示卡）</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> https://nvidia.github.io/libnvidia-container/gpgkey <span class="kw">|</span> <span class="dt">\</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sudo</span> gpg <span class="at">--dearmor</span> <span class="at">-o</span> /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="at">-L</span> https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list <span class="kw">|</span> <span class="dt">\</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sed</span> <span class="st">&#39;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#39;</span> <span class="kw">|</span> <span class="dt">\</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sudo</span> tee /etc/apt/sources.list.d/nvidia-container-toolkit.list</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt update <span class="kw">&amp;&amp;</span> <span class="fu">sudo</span> apt install <span class="at">-y</span> nvidia-container-toolkit</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> nvidia-ctk runtime configure <span class="at">--runtime</span><span class="op">=</span>docker</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl restart docker</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">--gpus</span> all ubuntu nvidia-smi   <span class="co"># 容器內也看得到顯示卡即成功</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. 安裝邊緣程式</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="fu">tar</span> xzf site-dashboard.tar.gz <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> site-dashboard/edge</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> .env.example .env</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="fu">nano</span> .env</span></code></pre></div>
+<p>邊緣主機 <code>.env</code>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>欄位</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SERVER_URL</td>
+<td>伺服器網址，例如 <code>https://dashboard.example.com</code></td>
+</tr>
+<tr class="even">
+<td>EDGE_API_KEY</td>
+<td>與伺服器相同的金鑰</td>
+</tr>
+<tr class="odd">
+<td>METRICS_FILE</td>
+<td>門禁 / IoT 閘道輸出的 JSON 檔路徑（第 8 章，選用）</td>
+</tr>
+</tbody>
+</table>
+<p>其他 AI
+參數（信心門檻、推論間隔、畫面寬度、人臉模糊、類別對應）都在儀表板「系統設定
+› AI 模型」調整，邊緣主機每 30 秒自動套用。</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose <span class="at">-f</span> docker-compose.edge.yml up <span class="at">-d</span> <span class="at">--build</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose <span class="at">-f</span> docker-compose.edge.yml logs <span class="at">-f</span></span></code></pre></div>
+<p>看到
+<code>HTTP Request: POST .../api/ingest/detections "HTTP/1.1 200 OK"</code>
+代表已開始上傳。</p>
+<h2 id="jetson-orin-主機">5.2 Jetson Orin 主機</h2>
+<p>Jetson 使用 NVIDIA 的 ARM 架構，請用 Ultralytics 官方的 Jetson
+映像：</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> docker run <span class="at">-d</span> <span class="at">--name</span> edge <span class="at">--restart</span> unless-stopped <span class="at">--runtime</span> nvidia <span class="at">--network</span> host <span class="dt">\</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--env-file</span> .env <span class="at">-e</span> MODEL_DIR=/cache <span class="at">-v</span> <span class="va">$PWD</span>:/edge <span class="at">-v</span> <span class="va">$PWD</span>/cache:/cache <span class="at">-w</span> /edge <span class="dt">\</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  ultralytics/ultralytics:latest-jetson-jetpack6 <span class="dt">\</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  bash <span class="at">-c</span> <span class="st">&quot;apt-get update &amp;&amp; apt-get install -y ffmpeg &amp;&amp; pip install httpx &amp;&amp; python edge_agent.py&quot;</span></span></code></pre></div>
+<h2 id="確認">5.3 確認</h2>
+<p>在儀表板首頁應看到各鏡頭畫面每 2 秒更新；「系統設定 › 門禁 /
+IoT」會顯示「最近一次收到 AI 畫面」的時間。</p>
+<h1 id="監視器設定">6 監視器設定</h1>
+<h2 id="攝影機端設定">6.1 攝影機端設定</h2>
+<p>登入每台攝影機的網頁管理介面，設定如下：</p>
+<table>
+<thead>
+<tr class="header">
+<th>項目</th>
+<th>主碼流（AI 判識）</th>
+<th>子碼流（即時影片）</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>編碼</td>
+<td>H.264（或 H.265）</td>
+<td><strong>H.264</strong></td>
+</tr>
+<tr class="even">
+<td>解析度</td>
+<td>2560×1440 或 1920×1080</td>
+<td>1280×720</td>
+</tr>
+<tr class="odd">
+<td>幀率</td>
+<td>15 fps</td>
+<td>15 fps</td>
+</tr>
+<tr class="even">
+<td>位元率</td>
+<td>4096 kbps（CBR）</td>
+<td>1024 kbps（CBR）</td>
+</tr>
+<tr class="odd">
+<td>I 幀間隔</td>
+<td>30（2 秒）</td>
+<td>30</td>
+</tr>
+<tr class="even">
+<td>智慧編碼（H.264+、H.265+、Smart Codec）</td>
+<td><strong>關閉</strong></td>
+<td><strong>關閉</strong></td>
+</tr>
+</tbody>
+</table>
+<p>另外請設定：</p>
+<ul>
+<li><strong>時間同步</strong>：開啟 NTP（伺服器
+<code>tock.stdtime.gov.tw</code>），時區 GMT+8</li>
+<li><strong>密碼</strong>：修改出廠密碼，並建立一個只有「預覽」權限的帳號給本系統使用</li>
+<li><strong>IP</strong>：設定固定 IP，並記錄在鏡頭清單中</li>
+</ul>
+<h2 id="常見廠牌的-rtsp-位址">6.2 常見廠牌的 RTSP 位址</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>廠牌</th>
+<th>主碼流</th>
+<th>子碼流</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>海康威視（Hikvision）</td>
+<td><code>rtsp://帳號:密碼@IP:554/Streaming/Channels/101</code></td>
+<td><code>.../Channels/102</code></td>
+</tr>
+<tr class="even">
+<td>大華（Dahua）</td>
+<td><code>rtsp://帳號:密碼@IP:554/cam/realmonitor?channel=1&amp;subtype=0</code></td>
+<td><code>...&amp;subtype=1</code></td>
+</tr>
+<tr class="odd">
+<td>晶睿（VIVOTEK）</td>
+<td><code>rtsp://帳號:密碼@IP:554/live1s1.sdp</code></td>
+<td><code>.../live1s2.sdp</code></td>
+</tr>
+<tr class="even">
+<td>宇視（Uniview）</td>
+<td><code>rtsp://帳號:密碼@IP:554/unicast/c1/s0/live</code></td>
+<td><code>.../c1/s1/live</code></td>
+</tr>
+<tr class="odd">
+<td>安訊士（Axis）</td>
+<td><code>rtsp://帳號:密碼@IP/axis-media/media.amp?videocodec=h264</code></td>
+<td>加上 <code>&amp;resolution=1280x720</code></td>
+</tr>
+</tbody>
+</table>
+<p>帳號或密碼含有 <code>@</code>、<code>:</code>、<code>/</code>
+等符號時，需改寫為
+<code>%40</code>、<code>%3A</code>、<code>%2F</code>。</p>
+<p>在邊緣主機上測試位址是否正確：</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install <span class="at">-y</span> ffmpeg</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ex">ffprobe</span> <span class="at">-v</span> error <span class="at">-rtsp_transport</span> tcp <span class="at">-show_entries</span> stream=codec_name,width,height <span class="dt">\</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;rtsp://帳號:密碼@192.168.10.101:554/Streaming/Channels/101&quot;</span></span></code></pre></div>
+<h2 id="在儀表板新增鏡頭">6.3 在儀表板新增鏡頭</h2>
+<ol type="1">
+<li>以管理員登入，在「監視器畫面」右上角按
+<strong>鏡頭設定</strong></li>
+<li>按 <strong>新增鏡頭</strong>，填入名稱（例如「東側吊掛區」）、主碼流
+RTSP 位址；需要即時影片時填入子碼流位址</li>
+<li>勾選 <strong>AI</strong>（是否判識）與 <strong>啟用</strong></li>
+<li>修改後自動儲存，邊緣主機 30 秒內開始讀取</li>
+</ol>
+<p>「畫面版面」可選自動、主畫面＋縮圖、宮格電視牆。版面只記在該裝置上，手機與工務所大螢幕可以各用各的。</p>
+<h2 id="禁區設定">6.4 禁區設定</h2>
+<p>禁區以畫面比例座標表示（左上角為 0,0，右下角為 1,1）。例如畫面右側 5F
+樓板開口：</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-X</span> PUT https://網域/api/cameras/1 <span class="at">-H</span> <span class="st">&quot;Authorization: Bearer &lt;token&gt;&quot;</span> <span class="dt">\</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="dt">\</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">-d</span> <span class="st">&#39;{&quot;zones&quot;:[{&quot;name&quot;:&quot;5F 樓板開口&quot;,&quot;box&quot;:[0.82,0.45,0.16,0.40],&quot;level&quot;:&quot;h&quot;}]}&#39;</span></span></code></pre></div>
+<p><code>box</code> 依序為：左上角 x、y、寬、高。<code>level</code> 為
+h（高）、m（中）、l（低）。<code>&lt;token&gt;</code>
+可用瀏覽器登入後，在開發者工具的 Local Storage 查看
+<code>sd_token</code>，或呼叫 <code>POST /api/auth/login</code>
+取得。</p>
+<h1 id="ai-模型">7 AI 模型</h1>
+<h2 id="模型格式與類別">7.1 模型格式與類別</h2>
+<p>系統使用 Ultralytics YOLO 格式（<code>.pt</code>；也可使用
+<code>.onnx</code>，或在邊緣主機上轉出的 TensorRT
+<code>.engine</code>）。系統可辨識的類別：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>系統類別</th>
+<th>說明</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>person</td>
+<td>人員全身</td>
+<td>人數、作業半徑、禁區、吊物下方</td>
+</tr>
+<tr class="even">
+<td>helmet</td>
+<td>戴安全帽的頭部</td>
+<td>判斷配戴</td>
+</tr>
+<tr class="odd">
+<td>head</td>
+<td>未戴安全帽的頭部</td>
+<td>判斷未配戴</td>
+</tr>
+<tr class="even">
+<td>vest</td>
+<td>反光背心</td>
+<td>背心配戴</td>
+</tr>
+<tr class="odd">
+<td>excavator、truck、mixer、forklift</td>
+<td>怪手、卡車、預拌車、堆高機</td>
+<td>機具作業半徑、工序判讀</td>
+</tr>
+<tr class="even">
+<td>crane_load</td>
+<td>吊掛中的吊物</td>
+<td>吊物下方有人</td>
+</tr>
+<tr class="odd">
+<td>lift</td>
+<td>高空工作車</td>
+<td>工序判讀</td>
+</tr>
+<tr class="even">
+<td>rebar、formwork</td>
+<td>鋼筋、模板堆</td>
+<td>材料、工序判讀</td>
+</tr>
+<tr class="odd">
+<td>fire、smoke</td>
+<td>火焰、煙霧</td>
+<td>火災告警</td>
+</tr>
+</tbody>
+</table>
+<p>模型的類別名稱不同時（例如
+<code>Hardhat</code>、<code>NO-Hardhat</code>），在「系統設定 › AI 模型
+› 類別對應」設定即可，不必重新訓練。</p>
+<h2 id="取得模型的方式">7.2 取得模型的方式</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>方式</th>
+<th>適用</th>
+<th>準確度</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>公開安全帽資料集訓練的模型</td>
+<td>試辦、先上線人數與安全帽</td>
+<td>中；不同工地的光線、角度會影響</td>
+</tr>
+<tr class="even">
+<td><strong>用本工地畫面微調（建議）</strong></td>
+<td>正式上線</td>
+<td>高；機具、吊物、材料必須用此方式</td>
+</tr>
+<tr class="odd">
+<td>委託 AI 廠商</td>
+<td>無內部人力時</td>
+<td>依合約驗收標準</td>
+</tr>
+</tbody>
+</table>
+<p>授權提醒：Ultralytics YOLO 採 AGPL-3.0
+授權。若公司不打算公開系統原始碼，商業使用前請向 Ultralytics
+購買企業授權，或改用其他授權較寬鬆的模型架構（需另行修改邊緣程式的推論部分）。公開資料集也請確認其授權是否允許商業使用。</p>
+<h2 id="用本工地畫面訓練模型">7.3 用本工地畫面訓練模型</h2>
+<p><strong>步驟一：收集畫面（2–4 週）</strong></p>
+<p>在邊緣主機上，每 30 秒從每支鏡頭擷取一張：</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> frames</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="ex">ffmpeg</span> <span class="at">-rtsp_transport</span> tcp <span class="at">-i</span> <span class="st">&quot;rtsp://帳號:密碼@192.168.10.101:554/Streaming/Channels/101&quot;</span> <span class="dt">\</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">-vf</span> fps=1/30 <span class="at">-q:v</span> 2 frames/cam01_%05d.jpg</span></code></pre></div>
+<p>涵蓋白天、傍晚、夜間、晴天、雨天，以及各種工序。從中挑選
+<strong>2,000–5,000 張</strong>有代表性的畫面，每個類別至少 500
+個標註框。</p>
+<p><strong>步驟二：標註</strong></p>
+<p>使用免費的 CVAT（cvat.ai）或 Label Studio，標註規則：</p>
+<ul>
+<li>person：框住整個人（被遮住的部分推估）</li>
+<li>helmet / head：只框頭部（含安全帽）；戴帽標 helmet，沒戴標 head</li>
+<li>crane_load：只框正在吊掛、離地的吊物</li>
+<li>機具：框住整台機具，含伸出的手臂</li>
+<li>太小、太模糊無法判斷的不要標</li>
+</ul>
+<p>匯出成「YOLO 格式」。</p>
+<p><strong>步驟三：訓練</strong>（在有 NVIDIA 顯示卡的電腦上）</p>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install ultralytics</span></code></pre></div>
+<p>建立 <code>data.yaml</code>：</p>
+<div class="sourceCode" id="cb13"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">path</span><span class="kw">:</span><span class="at"> /data/site-dataset</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">train</span><span class="kw">:</span><span class="at"> images/train</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="fu">val</span><span class="kw">:</span><span class="at"> images/val</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">0</span><span class="kw">:</span><span class="at"> person</span><span class="kw">,</span><span class="at"> </span><span class="fu">1</span><span class="kw">:</span><span class="at"> helmet</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> head</span><span class="kw">,</span><span class="at"> </span><span class="fu">3</span><span class="kw">:</span><span class="at"> vest</span><span class="kw">,</span><span class="at"> </span><span class="fu">4</span><span class="kw">:</span><span class="at"> excavator</span><span class="kw">,</span><span class="at"> </span><span class="fu">5</span><span class="kw">:</span><span class="at"> truck</span><span class="kw">,</span><span class="at"> </span><span class="fu">6</span><span class="kw">:</span><span class="at"> mixer</span><span class="kw">,</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">7</span><span class="kw">:</span><span class="at"> forklift</span><span class="kw">,</span><span class="at"> </span><span class="fu">8</span><span class="kw">:</span><span class="at"> crane_load</span><span class="kw">,</span><span class="at"> </span><span class="fu">9</span><span class="kw">:</span><span class="at"> lift</span><span class="kw">,</span><span class="at"> </span><span class="fu">10</span><span class="kw">:</span><span class="at"> rebar</span><span class="kw">,</span><span class="at"> </span><span class="fu">11</span><span class="kw">:</span><span class="at"> formwork</span><span class="kw">,</span><span class="at"> </span><span class="fu">12</span><span class="kw">:</span><span class="at"> fire</span><span class="kw">,</span><span class="at"> </span><span class="fu">13</span><span class="kw">:</span><span class="at"> smoke</span><span class="kw">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">yolo</span> detect train data=data.yaml model=yolo11s.pt imgsz=960 epochs=150 batch=16</span></code></pre></div>
+<p>訓練完成後，模型在
+<code>runs/detect/train/weights/best.pt</code>。</p>
+<p><strong>步驟四：驗收標準</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>類別</th>
+<th>mAP@0.5 目標</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>person、helmet、head</td>
+<td>0.90 以上</td>
+</tr>
+<tr class="even">
+<td>機具、crane_load</td>
+<td>0.85 以上</td>
+</tr>
+<tr class="odd">
+<td>其他</td>
+<td>0.75 以上</td>
+</tr>
+</tbody>
+</table>
+<p>上線第一週請職安人員每天抽查告警，統計誤報與漏報；誤報多時提高信心門檻，漏報多時補充該情境的訓練畫面。</p>
+<h2 id="上傳與更新模型">7.4 上傳與更新模型</h2>
+<ol type="1">
+<li><strong>系統設定 › AI 模型 › 上傳新模型</strong>，選擇
+<code>best.pt</code> 後按「上傳」</li>
+<li>各工地的邊緣主機會在 30
+秒內自動下載、校驗並載入；新模型載入失敗時會繼續使用舊模型</li>
+<li>想進一步加速時，可在邊緣主機上轉成
+TensorRT：<code>yolo export model=best.pt format=engine half=True</code>，再上傳
+<code>.engine</code> 檔（TensorRT 檔只能用在同型號的顯示卡）</li>
+</ol>
+<h2 id="判識參數">7.5 判識參數</h2>
+<table>
+<thead>
+<tr class="header">
+<th>參數</th>
+<th>建議值</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>信心門檻</td>
+<td>0.35–0.5</td>
+<td>越高誤報越少、漏報越多</td>
+</tr>
+<tr class="even">
+<td>推論間隔</td>
+<td>2 秒</td>
+<td>鏡頭多或主機效能不足時調高</td>
+</tr>
+<tr class="odd">
+<td>上傳畫面寬度</td>
+<td>1280</td>
+<td>頻寬不足時改 960</td>
+</tr>
+<tr class="even">
+<td>人員頭部模糊</td>
+<td>開啟</td>
+<td>個資保護，建議保持開啟</td>
+</tr>
+</tbody>
+</table>
+<h2 id="風險規則">7.6 風險規則</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>風險</th>
+<th>觸發條件</th>
+<th>等級</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>人員未戴安全帽</td>
+<td>人員頭部判為 head</td>
+<td>中</td>
+</tr>
+<tr class="even">
+<td>吊物下方有人員</td>
+<td>人員位於吊物下方（左右各外擴 25%）</td>
+<td>高</td>
+</tr>
+<tr class="odd">
+<td>人員進入機具作業半徑</td>
+<td>人員位於機具範圍外擴 50% 內（怪手為高，其他機具為中）</td>
+<td>高 / 中</td>
+</tr>
+<tr class="even">
+<td>人員進入禁區</td>
+<td>人員中心點在禁區內</td>
+<td>依禁區設定</td>
+</tr>
+<tr class="odd">
+<td>火焰或煙霧</td>
+<td>偵測到 fire / smoke，信心 0.5 以上</td>
+<td>高</td>
+</tr>
+<tr class="even">
+<td>風速超過塔吊停機值</td>
+<td>風速計上傳值 ≥ 停機風速</td>
+<td>中</td>
+</tr>
+<tr class="odd">
+<td>監視器離線</td>
+<td>超過 2 分鐘沒有畫面</td>
+<td>低</td>
+</tr>
+</tbody>
+</table>
+<p>同一鏡頭的同類風險 10
+分鐘內合併計次，不重複開單、不重複推播。每筆風險都附有標準處置措施與負責人。</p>
+<h1 id="門禁與-iot-數據串接">8 門禁與 IoT 數據串接</h1>
+<h2 id="資料格式">8.1 資料格式</h2>
+<p>由閘道程式彙整成下列 JSON，所有欄位都可省略：</p>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;workers_gate&quot;</span><span class="fu">:</span> <span class="dv">88</span><span class="fu">,</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;trades&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;鋼筋&quot;</span><span class="fu">:</span> <span class="dv">24</span><span class="fu">,</span> <span class="dt">&quot;模板&quot;</span><span class="fu">:</span> <span class="dv">21</span><span class="fu">,</span> <span class="dt">&quot;水電&quot;</span><span class="fu">:</span> <span class="dv">11</span><span class="fu">},</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;equipment&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fu">{</span><span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;塔吊 1&quot;</span><span class="fu">,</span> <span class="dt">&quot;util&quot;</span><span class="fu">:</span> <span class="dv">88</span><span class="fu">,</span> <span class="dt">&quot;status&quot;</span><span class="fu">:</span> <span class="st">&quot;running&quot;</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;materials&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fu">{</span><span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;鋼筋 #8&quot;</span><span class="fu">,</span> <span class="dt">&quot;stock&quot;</span><span class="fu">:</span> <span class="dv">9</span><span class="fu">,</span> <span class="dt">&quot;unit&quot;</span><span class="fu">:</span> <span class="st">&quot;t&quot;</span><span class="fu">,</span> <span class="dt">&quot;daily_use&quot;</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;concrete&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;done&quot;</span><span class="fu">:</span> <span class="dv">126</span><span class="fu">,</span> <span class="dt">&quot;plan&quot;</span><span class="fu">:</span> <span class="dv">180</span><span class="fu">},</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;weather&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;wind&quot;</span><span class="fu">:</span> <span class="fl">9.2</span><span class="fu">,</span> <span class="dt">&quot;temp&quot;</span><span class="fu">:</span> <span class="dv">24</span><span class="fu">,</span> <span class="dt">&quot;desc&quot;</span><span class="fu">:</span> <span class="st">&quot;多雲&quot;</span><span class="fu">},</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;events&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fu">{</span><span class="dt">&quot;level&quot;</span><span class="fu">:</span> <span class="st">&quot;info&quot;</span><span class="fu">,</span> <span class="dt">&quot;message&quot;</span><span class="fu">:</span> <span class="st">&quot;混凝土車第 18 車進場&quot;</span><span class="fu">}</span><span class="ot">]</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>欄位</th>
+<th>說明</th>
+<th>來源建議</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>workers_gate</td>
+<td>目前在場人數</td>
+<td>門禁：今日進場 − 出場</td>
+</tr>
+<tr class="even">
+<td>trades</td>
+<td>各工種在場人數</td>
+<td>門禁的人員登錄資料</td>
+</tr>
+<tr class="odd">
+<td>equipment</td>
+<td>機具名稱、稼動率 %、狀態（running 運轉 / idle 閒置 / stopped
+停機）</td>
+<td>機具 GPS、車聯網、塔吊監控系統</td>
+</tr>
+<tr class="even">
+<td>materials</td>
+<td>材料名稱、庫存、單位、每日用量（系統計算可用天數，少於 3
+天標紅）</td>
+<td>物料組表單、ERP</td>
+</tr>
+<tr class="odd">
+<td>concrete</td>
+<td>當日已澆置量與計畫量（m³）；<strong>同時用於進度概估</strong></td>
+<td>預拌廠送貨單、地磅</td>
+</tr>
+<tr class="even">
+<td>weather</td>
+<td>風速 m/s（達停機值自動開風險）、氣溫、天氣</td>
+<td>塔吊風速計</td>
+</tr>
+<tr class="odd">
+<td>events</td>
+<td>自訂事件，會出現在 AI 事件紀錄</td>
+<td>任何系統</td>
+</tr>
+</tbody>
+</table>
+<h2 id="上傳方式">8.2 上傳方式</h2>
+<p><strong>方式一：寫成檔案，由邊緣主機轉傳（建議）</strong></p>
+<ol type="1">
+<li>在邊緣主機執行閘道程式，輸出 JSON 檔</li>
+<li>在邊緣主機 <code>.env</code> 設定
+<code>METRICS_FILE=/data/metrics.json</code>，並在
+<code>docker-compose.edge.yml</code> 把該資料夾掛載進容器</li>
+<li>邊緣主機每 15 秒讀取並上傳</li>
+</ol>
+<p><strong>方式二：直接呼叫 API</strong></p>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-X</span> POST https://網域/api/ingest/metrics <span class="dt">\</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-H</span> <span class="st">&quot;X-Edge-Key: 邊緣主機金鑰&quot;</span> <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="dt">\</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">-d</span> <span class="st">&#39;{&quot;workers_gate&quot;: 88, &quot;weather&quot;: {&quot;wind&quot;: 9.2}}&#39;</span></span></code></pre></div>
+<h2 id="閘道範例程式">8.3 閘道範例程式</h2>
+<p><code>edge/gateway_example.py</code> 提供可直接修改的範例：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>函式</th>
+<th>預設行為</th>
+<th>實際工地請改為</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>read_gate</td>
+<td>讀
+<code>gate_today.csv</code>（工號、姓名、工種、進場時間、出場時間）</td>
+<td>呼叫門禁廠商 API</td>
+</tr>
+<tr class="even">
+<td>read_wind</td>
+<td>以 Modbus RTU 讀 RS-485 風速計（設定
+<code>WIND_PORT=/dev/ttyUSB0</code>）</td>
+<td>依風速計說明書調整暫存器位址</td>
+</tr>
+<tr class="odd">
+<td>read_materials</td>
+<td>讀 <code>materials.csv</code>（名稱、庫存、單位、每日用量）</td>
+<td>讀 ERP 或採購系統</td>
+</tr>
+<tr class="even">
+<td>read_concrete</td>
+<td>讀 <code>concrete.csv</code>（日期、車次、方量、計畫方量）</td>
+<td>讀地磅系統匯出</td>
+</tr>
+<tr class="odd">
+<td>read_equipment</td>
+<td>無</td>
+<td>串接機具平台</td>
+</tr>
+</tbody>
+</table>
+<p>執行：</p>
+<div class="sourceCode" id="cb17"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install pymodbus pyserial    <span class="co"># 有風速計時才需要</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="va">WIND_PORT</span><span class="op">=</span>/dev/ttyUSB0 <span class="ex">python</span> gateway_example.py <span class="at">--out</span> /data/metrics.json</span></code></pre></div>
+<p>建議用 systemd 設定開機自動執行。</p>
+<h2 id="確認-1">8.4 確認</h2>
+<p>「系統設定 › 門禁 /
+IoT」會顯示最近一次收到數據的時間；儀表板右上「現場即時數量」會顯示「門禁
+/ IoT 更新 hh:mm」。</p>
+<h1 id="推播通知">9 推播通知</h1>
+<p>系統提供三種通道，可同時啟用：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>通道</th>
+<th>優點</th>
+<th>限制</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>手機 / 電腦推播（Web Push）</td>
+<td>免費、即時、每人自選等級</td>
+<td>每台裝置需各自開啟；iPhone 需 iOS 16.4 以上並加入主畫面</td>
+</tr>
+<tr class="even">
+<td>LINE 官方帳號</td>
+<td>大家都有 LINE、可推到工地群組</td>
+<td>有每月免費則數上限，超過需付費</td>
+</tr>
+<tr class="odd">
+<td>通用 Webhook</td>
+<td>可接 Teams、Slack、簡訊閘道</td>
+<td>需對方系統支援</td>
+</tr>
+</tbody>
+</table>
+<p>在「系統設定 ›
+推播通知」勾選要推播的等級（建議高風險；人力充足時加上中風險），儲存後按
+<strong>傳送測試通知</strong> 確認各通道。</p>
+<h2 id="手機推播web-push">9.1 手機推播（Web Push）</h2>
+<p>前提：網站必須是 HTTPS（第 4 章）。</p>
+<p><strong>Android（Chrome）</strong></p>
+<ol type="1">
+<li>用 Chrome 開啟儀表板網址並登入</li>
+<li>右上角選單 › <strong>加入主畫面</strong>（或「安裝應用程式」）</li>
+<li>從主畫面圖示開啟，按頁首 <strong>我的通知</strong></li>
+<li>勾選要接收的等級，按
+<strong>開啟這台裝置的通知</strong>，在跳出的視窗按「允許」</li>
+<li>按 <strong>傳送測試通知</strong>，幾秒內應收到通知</li>
+</ol>
+<p><strong>iPhone / iPad（iOS 16.4 以上）</strong></p>
+<ol type="1">
+<li>用 <strong>Safari</strong> 開啟儀表板網址並登入</li>
+<li>按下方「分享」› <strong>加入主畫面</strong></li>
+<li><strong>從主畫面的圖示開啟</strong>（在 Safari 內無法開啟通知）</li>
+<li>按 <strong>我的通知</strong> › 開啟這台裝置的通知 › 允許</li>
+<li>按 <strong>傳送測試通知</strong> 確認</li>
+</ol>
+<p><strong>電腦（Chrome、Edge）</strong>：直接在網頁按「我的通知」開啟即可。</p>
+<p>高風險通知會持續顯示直到點開，並使用較長的震動。收不到時請檢查：手機的「勿擾模式」、瀏覽器或
+App 的通知權限、省電模式是否限制背景活動。</p>
+<h2 id="line-官方帳號">9.2 LINE 官方帳號</h2>
+<p><strong>步驟一：建立官方帳號</strong></p>
+<ol type="1">
+<li>到 LINE Official Account Manager（manager.line.biz），用公司的 LINE
+帳號登入</li>
+<li>建立官方帳號，名稱建議「○○工地安全通報」</li>
+</ol>
+<p><strong>步驟二：啟用 Messaging API</strong></p>
+<ol type="1">
+<li>官方帳號後台 › 設定 › <strong>Messaging API</strong> ›
+啟用，選擇或建立 Provider（公司名稱）</li>
+<li>同一頁的「回應設定」：關閉「自動回應訊息」、開啟
+<strong>Webhook</strong></li>
+<li>「帳號設定」：把「加入群組或多人聊天室」設為
+<strong>接受邀請</strong></li>
+</ol>
+<p><strong>步驟三：取得金鑰</strong></p>
+<ol type="1">
+<li>到 LINE Developers
+Console（developers.line.biz/console），選擇剛才的 Provider 與
+Channel</li>
+<li><strong>Basic settings</strong> 分頁：複製 <strong>Channel
+secret</strong></li>
+<li><strong>Messaging API</strong> 分頁最下方：<strong>Channel access
+token (long-lived)</strong> › Issue，複製</li>
+<li>同一頁 <strong>Webhook URL</strong> 填入儀表板「系統設定 ›
+推播通知」顯示的網址（<code>https://網域/api/line/webhook</code>），按
+Verify 應顯示 Success，並開啟 <strong>Use webhook</strong></li>
+</ol>
+<p><strong>步驟四：在儀表板設定</strong></p>
+<ol type="1">
+<li>「系統設定 › 推播通知 › LINE 官方帳號」：貼上 Channel access token
+與 Channel secret，勾選「啟用」，儲存</li>
+<li>在 LINE
+把官方帳號邀請進工地群組，官方帳號會回覆「已登記這個聊天室」</li>
+<li>回到設定頁（重新開啟），群組會出現在清單中；勾選「接收」並可改名</li>
+<li>按 <strong>傳送測試通知</strong>，群組應收到測試訊息</li>
+</ol>
+<p>計費提醒：LINE 官方帳號的訊息數以「收訊人數」計算，推送一則訊息到 30
+人的群組，計為 30 則。免費方案每月額度有限（台灣輕用量方案為每月 200
+則，實際以 LINE 官方公告為準）。建議 LINE
+只推高風險，中低風險使用免費的手機推播。</p>
+<h2 id="通用-webhook">9.3 通用 Webhook</h2>
+<p>在「Webhook 網址」填入對方系統提供的網址（例如 Microsoft Teams 的
+Workflows 連入 Webhook），系統以 POST 送出：</p>
+<div class="sourceCode" id="cb18"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;text&quot;</span><span class="fu">:</span> <span class="st">&quot;【高風險】吊物下方有人員</span><span class="ch">\n</span><span class="st">位置：CAM-03 東側吊掛區</span><span class="ch">\n</span><span class="st">…&quot;</span><span class="fu">,</span> <span class="dt">&quot;risk_id&quot;</span><span class="fu">:</span> <span class="dv">12</span><span class="fu">,</span> <span class="dt">&quot;camera&quot;</span><span class="fu">:</span> <span class="st">&quot;CAM-03 東側吊掛區&quot;</span><span class="fu">}</span></span></code></pre></div>
+<h1 id="即時影片">10 即時影片</h1>
+<h2 id="原理">10.1 原理</h2>
+<p>儀表板平時每 2 秒更新一張 AI 標註畫面，以節省頻寬。按
+<strong>即時影片</strong> 時：</p>
+<ol type="1">
+<li>瀏覽器向伺服器登記「有人在看」這支鏡頭（每 30 秒續約）</li>
+<li>邊緣主機在 2–6 秒內開始把該鏡頭推送到 MediaMTX</li>
+<li>瀏覽器以 WebRTC 播放，延遲約 0.5–1 秒</li>
+<li>無人觀看 90 秒後，邊緣主機自動停止推流</li>
+</ol>
+<h2 id="設定步驟">10.2 設定步驟</h2>
+<ol type="1">
+<li>伺服器防火牆開放 8189（UDP 與 TCP）及 8554（TCP，建議只開放工地
+IP），見 2.2 節</li>
+<li>確認 <code>.env</code> 的 <code>SITE_DOMAIN</code> 已設定（MediaMTX
+用來告訴瀏覽器連線位址）</li>
+<li><strong>系統設定 › 即時影片</strong>：
+<ul>
+<li>勾選「啟用」</li>
+<li>推流位址：<code>rtsp://你的網域:8554</code></li>
+<li>播放位址前綴：<code>/live</code>（使用本系統的 Caddy
+時不需修改）</li>
+<li>影像編碼：攝影機子碼流已是 H.264 選「不轉碼」；只有 H.265
+時選「NVIDIA 顯示卡轉 H.264」</li>
+<li>同時觀看路數上限：依工地上傳頻寬設定（例如 20 Mbps 上傳、子碼流 1
+Mbps → 可設 8，保留 AI 畫面所需頻寬）</li>
+</ul></li>
+<li><strong>鏡頭設定</strong>：在「即時影片子碼流」欄填入各鏡頭的 H.264
+子碼流位址（空白則使用主碼流）</li>
+<li>回到首頁，選擇鏡頭後按 <strong>即時影片</strong></li>
+</ol>
+<h2 id="安全建議">10.3 安全建議</h2>
+<p>推流埠 8554 以 EDGE_API_KEY 驗證，但 RTSP 本身不加密。建議：</p>
+<ul>
+<li>雲端防火牆只允許工地的對外 IP 連線 8554；或</li>
+<li>在邊緣主機與伺服器間建立 VPN（WireGuard、Tailscale），推流位址改用
+VPN 內的 IP</li>
+</ul>
+<p>使用 5G 分享器時，工地對外 IP 可能會變動，請採用 VPN 方式。</p>
+<h2 id="常見問題">10.4 常見問題</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>狀況</th>
+<th>原因與處理</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>一直顯示「等待工地主機開始推流」</td>
+<td>邊緣主機離線、推流位址錯誤、8554
+被防火牆擋住；查看邊緣主機記錄中的「開始推流」訊息</td>
+</tr>
+<tr class="even">
+<td>「影像連線失敗」</td>
+<td>伺服器 8189 UDP/TCP 未開放，或 <code>SITE_DOMAIN</code> 未設定</td>
+</tr>
+<tr class="odd">
+<td>連上但畫面全黑</td>
+<td>攝影機為 H.265 或開啟了智慧編碼；改填 H.264 子碼流或選擇轉碼</td>
+</tr>
+<tr class="even">
+<td>畫面卡頓</td>
+<td>工地上傳頻寬不足；改用子碼流、降低位元率或同時觀看上限</td>
+</tr>
+<tr class="odd">
+<td>「同時觀看已達上限」</td>
+<td>其他人正在觀看其他鏡頭；稍後再試或由管理員調高上限</td>
+</tr>
+</tbody>
+</table>
+<h1 id="進度概估">11 進度概估</h1>
+<h2 id="計算方式">11.1 計算方式</h2>
+<ul>
+<li><strong>計畫進度</strong>：每個工項在開始月到結束月之間平均分配，依權重加總成計畫
+S 曲線</li>
+<li><strong>實際進度</strong> ＝ Σ（權重 × 工項完成率）÷ Σ
+權重；工項完成率 ＝ 完成量 ÷ 計畫量（最高 100%）</li>
+<li><strong>完工預測</strong>：以「進度時間差」（Earned
+Schedule）計算。先找出計畫曲線上達到目前實際進度的時間點（ES），SPI(t)
+＝ ES ÷ 已過時間，預測工期 ＝ 計畫工期 ÷ SPI(t)</li>
+</ul>
+<p>工項完成量有三種來源：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>來源</th>
+<th>計算</th>
+<th>適用工項</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>人工回報</td>
+<td>工地主管在首頁回報的累計完成量</td>
+<td>假設工程、機電、裝修等難以自動量測者</td>
+</tr>
+<tr class="even">
+<td>混凝土澆置累計</td>
+<td>起算量 ＋ 開始月份後每日澆置量（門禁 / IoT 的 concrete.done）</td>
+<td>結構體混凝土</td>
+</tr>
+<tr class="odd">
+<td>AI 作業人時 × 生產力</td>
+<td>起算量 ＋ AI 判識該工序的作業人時 × 每人時完成量</td>
+<td>鋼筋、模板等可由畫面辨識工序者</td>
+</tr>
+</tbody>
+</table>
+<p>系統每 10 分鐘更新一次本月實際進度；過去月份保留當時的紀錄。</p>
+<h2 id="建立工項">11.2 建立工項</h2>
+<p><strong>系統設定 › 進度工項</strong>，每列填寫：</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>欄位</th>
+<th>說明</th>
+<th>範例</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>工項</td>
+<td>名稱</td>
+<td>地上結構體混凝土</td>
+</tr>
+<tr class="even">
+<td>權重</td>
+<td>建議用工程款比例；合計不必等於 100</td>
+<td>22</td>
+</tr>
+<tr class="odd">
+<td>單位、計畫量</td>
+<td>契約數量</td>
+<td>m³、9800</td>
+</tr>
+<tr class="even">
+<td>已完成／起算量</td>
+<td>人工回報的累計量；自動來源則為系統上線前已完成的量</td>
+<td>7150</td>
+</tr>
+<tr class="odd">
+<td>開始月、結束月</td>
+<td>依預定進度表</td>
+<td>2026-04、2027-02</td>
+</tr>
+<tr class="even">
+<td>完成量來源</td>
+<td>人工回報、混凝土澆置累計、AI 作業人時</td>
+<td>混凝土澆置累計</td>
+</tr>
+<tr class="odd">
+<td>AI 工序、每人時完成量</td>
+<td>來源為 AI 時填寫</td>
+<td>鋼筋作業、0.05（t / 人時）</td>
+</tr>
+</tbody>
+</table>
+<p>儲存後系統立即重算計畫曲線與實際進度。</p>
+<h2 id="生產力每人時完成量的校正">11.3 生產力（每人時完成量）的校正</h2>
+<p>AI 作業人時是畫面中判識到「正在進行該工序」的人數 ×
+時間，不等於實際出工人時（鏡頭有死角）。因此生產力請用實際資料校正：</p>
+<blockquote>
+<p>每人時完成量 ＝ 上次估驗以來的實際完成量 ÷ 同期 AI 作業人時</p>
+</blockquote>
+<p>「系統設定 › 進度工項」下方會列出近 7 天各工序的 AI
+作業人時，可作為參考。建議每月估驗後校正一次。</p>
+<p>AI 判識的工序名稱目前由畫面中出現的物件推估：預拌車 →
+混凝土澆置；吊物 → 吊掛作業；怪手 → 土方開挖；鋼筋 → 鋼筋作業；模板 →
+模板作業；高空工作車 → 高空作業；卡車 → 材料進出。</p>
+<h2 id="日常回報">11.4 日常回報</h2>
+<p>工地主管在首頁「工項進度概估」區塊，於各工項下方輸入最新累計完成量，按
+<strong>回報完成量</strong>（自動來源的工項為「更新起算量」，用於估驗後校正）。紅色標記的工項代表落後計畫
+5% 以上。</p>
+<h2 id="補登過去月份">11.5 補登過去月份</h2>
+<p>系統上線前的月份沒有實際進度紀錄，可依估驗結果補登：</p>
+<div class="sourceCode" id="cb19"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-X</span> PATCH https://網域/api/progress/2026-09 <span class="at">-H</span> <span class="st">&quot;Authorization: Bearer &lt;token&gt;&quot;</span> <span class="dt">\</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="at">-d</span> <span class="st">&#39;{&quot;actual&quot;: 48.7}&#39;</span></span></code></pre></div>
+<h1 id="日常操作">12 日常操作</h1>
+<h2 id="首頁畫面說明">12.1 首頁畫面說明</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>區塊</th>
+<th>內容</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>頁首黃色看板</td>
+<td>進度差異與待處置高風險數、工地資料、天氣、連線狀態、時鐘</td>
+</tr>
+<tr class="even">
+<td>監視器畫面</td>
+<td>AI 標註畫面、目前施工狀態、物件數量；可切換鏡頭、開即時影片</td>
+</tr>
+<tr class="odd">
+<td>現場即時數量</td>
+<td>在場人員、安全帽配戴率、機具、混凝土、累計進度、無事故天數</td>
+</tr>
+<tr class="even">
+<td>進度 S 曲線</td>
+<td>計畫、實際、預測三條線與預測完工日</td>
+</tr>
+<tr class="odd">
+<td>潛在風險與處置措施</td>
+<td>未結風險，含處置步驟與負責人</td>
+</tr>
+<tr class="even">
+<td>工項進度概估</td>
+<td>各工項概估完成率與今日計畫</td>
+</tr>
+<tr class="odd">
+<td>人員、機具、材料</td>
+<td>工種人數、機具稼動率、材料可用天數</td>
+</tr>
+<tr class="even">
+<td>各鏡頭風險事件、AI 事件紀錄</td>
+<td>近 24 小時統計與即時事件</td>
+</tr>
+</tbody>
+</table>
+<p>版面依螢幕寬度自動調整：手機（600px
+以下）單欄；平板雙欄；桌機監視器在左、數據在右；大螢幕（1600px
+以上）放大字級並自動改為宮格電視牆。工務所電視可按
+<strong>全螢幕</strong>。</p>
+<h2 id="處置風險工地主管">12.2 處置風險（工地主管）</h2>
+<ol type="1">
+<li>收到推播或在首頁看到風險，依「處置」欄位執行</li>
+<li>在該風險下方填寫處置說明（例如「已要求鋼筋班 3 人戴妥安全帽」），按
+<strong>標記已處置</strong></li>
+<li>已處置的風險移到「今日已處置」，可按「重新開啟」</li>
+</ol>
+<h2 id="施工日誌">12.3 施工日誌</h2>
+<p>頁首 <strong>施工日誌</strong>
+會自動彙整當日天氣、出工、工種、機具、澆置量、風險事件與處置時間、進度，可選擇日期並
+<strong>複製全文</strong>，貼到公司日誌表單後補充人工記事。</p>
+<h1 id="維護">13 維護</h1>
+<h2 id="備份">13.1 備份</h2>
+<p>資料庫每日自動備份（加到伺服器的 crontab）：</p>
+<div class="sourceCode" id="cb20"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">crontab</span> <span class="at">-e</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 每天 02:30 備份，保留 30 天</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="ex">30</span> 2 <span class="pp">*</span> <span class="pp">*</span> <span class="pp">*</span> cd ~/site-dashboard <span class="kw">&amp;&amp;</span> <span class="ex">docker</span> compose exec <span class="at">-T</span> db pg_dump <span class="at">-U</span> site site <span class="kw">|</span> <span class="fu">gzip</span> <span class="op">&gt;</span> ~/backup/site_<span class="va">$(</span><span class="fu">date</span> +<span class="dt">\%</span>F<span class="va">)</span>.sql.gz <span class="kw">&amp;&amp;</span> <span class="fu">find</span> ~/backup <span class="at">-name</span> <span class="st">&#39;site_*.sql.gz&#39;</span> <span class="at">-mtime</span> +30 <span class="at">-delete</span></span></code></pre></div>
+<p>請先建立 <code>~/backup</code>
+資料夾，並定期把備份複製到另一台主機或雲端儲存。</p>
+<p>還原：</p>
+<div class="sourceCode" id="cb21"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">gunzip</span> <span class="at">-c</span> ~/backup/site_2026-12-01.sql.gz <span class="kw">|</span> <span class="ex">docker</span> compose exec <span class="at">-T</span> db psql <span class="at">-U</span> site site</span></code></pre></div>
+<h2 id="更新版本">13.2 更新版本</h2>
+<div class="sourceCode" id="cb22"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ~/site-dashboard</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> pull                       <span class="co"># 或解壓新版壓縮檔覆蓋（保留 .env）</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose <span class="at">--profile</span> https up <span class="at">-d</span> <span class="at">--build</span></span></code></pre></div>
+<p>舊版資料庫會在啟動時自動升級。邊緣主機以相同方式更新
+<code>edge</code> 資料夾後執行
+<code>docker compose -f docker-compose.edge.yml up -d --build</code>。</p>
+<h2 id="查看記錄">13.3 查看記錄</h2>
+<div class="sourceCode" id="cb23"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose logs <span class="at">-f</span> server      <span class="co"># 伺服器</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose logs <span class="at">-f</span> mediamtx    <span class="co"># 即時影片</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose <span class="at">-f</span> docker-compose.edge.yml logs <span class="at">-f</span>    <span class="co"># 邊緣主機</span></span></code></pre></div>
+<h2 id="常見問題-1">13.4 常見問題</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>狀況</th>
+<th>處理</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>鏡頭顯示「尚未收到畫面」</td>
+<td>邊緣主機是否在線；RTSP 位址是否正確（用 ffprobe
+測試）；鏡頭是否勾選「啟用」</td>
+</tr>
+<tr class="even">
+<td>鏡頭顯示「離線」</td>
+<td>超過 30 秒沒有新畫面：檢查攝影機電源、PoE 交換器、網路線</td>
+</tr>
+<tr class="odd">
+<td>畫面有但沒有辨識框</td>
+<td>尚未上傳模型、鏡頭未勾選 AI、或信心門檻太高</td>
+</tr>
+<tr class="even">
+<td>在場人數一直是影像人數</td>
+<td>尚未串接門禁（第 8 章）</td>
+</tr>
+<tr class="odd">
+<td>手機收不到推播</td>
+<td>見 9.1 節最後一段；或該使用者未在「我的通知」開啟</td>
+</tr>
+<tr class="even">
+<td>LINE 收不到</td>
+<td>測試通知的結果訊息；確認群組已勾選「接收」、Token
+正確、本月額度未用完</td>
+</tr>
+<tr class="odd">
+<td>頁首顯示「重新連線中」</td>
+<td>網路中斷或伺服器重啟，會自動重連；持續出現請檢查伺服器</td>
+</tr>
+<tr class="even">
+<td>忘記管理員密碼</td>
+<td>由其他管理員重設；若無，在伺服器執行
+<code>docker compose exec db psql -U site site -c "delete from users where username='admin'"</code>
+後重啟 server，會以 <code>.env</code> 的 ADMIN_PASSWORD 重建</td>
+</tr>
+</tbody>
+</table>
+<h1 id="資訊安全與個資保護">14 資訊安全與個資保護</h1>
+<ul>
+<li>監視器、邊緣主機、伺服器、資料庫的預設密碼全部修改；<code>.env</code>
+檔案權限設為 600</li>
+<li>帳號依角色給權限，離職人員立即在「帳號」停用</li>
+<li>鏡頭串流位址（含帳密）只有管理員看得到</li>
+<li>邊緣主機預設先模糊人員頭部再上傳，伺服器只保存每支鏡頭最新一張畫面；判識結果保存
+24 小時、門禁 / IoT 數據保存 30 天</li>
+<li>即時影片不錄影；需要錄影請使用監視器原有的錄影主機（NVR）</li>
+<li>依個人資料保護法，在工地出入口張貼影像監控告知，並在勞工安全衛生教育訓練中說明蒐集目的、範圍與保存期間</li>
+<li>推流埠 8554 限制來源 IP 或使用 VPN（10.3 節）</li>
+</ul>
+<h1 id="驗收檢查表">15 驗收檢查表</h1>
+<table>
+<thead>
+<tr class="header">
+<th>項目</th>
+<th>方法</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>HTTPS 網址可開啟，憑證有效</td>
+<td>瀏覽器網址列顯示鎖頭</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>管理員已修改預設密碼</td>
+<td>帳號頁</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>所有鏡頭畫面每 2 秒更新</td>
+<td>首頁</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>人員與安全帽辨識框正確</td>
+<td>安排人員戴帽 / 脫帽走過各鏡頭</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>未戴安全帽產生中風險</td>
+<td>同上</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>進入禁區產生高風險</td>
+<td>安排人員走入禁區</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>拔除一台攝影機網路線，2 分鐘後產生「監視器離線」</td>
+<td>實測</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>門禁人數、風速、澆置量正確顯示</td>
+<td>與原系統比對</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>手機推播（Android、iPhone 各一台）</td>
+<td>我的通知 › 傳送測試通知</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>LINE 群組收到測試通知</td>
+<td>推播設定 › 傳送測試通知</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>即時影片可播放，延遲 2 秒內</td>
+<td>首頁 › 即時影片</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>進度概估與最近一次估驗差異在 3% 內</td>
+<td>比對估驗資料</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>施工日誌內容正確</td>
+<td>頁首 › 施工日誌</td>
+<td>☐</td>
+</tr>
+<tr class="even">
+<td>每日備份檔產生</td>
+<td>檢查 ~/backup</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>手機、平板、電視牆版面正常</td>
+<td>各裝置開啟</td>
+<td>☐</td>
+</tr>
+</tbody>
+</table>
+</main>
+</div>
+<a class="totop" href="#title-block-header" aria-label="回到頂端">↑</a>
+<script>document.querySelectorAll('main table').forEach(t=>{const w=document.createElement('div');w.className='table-wrap';t.before(w);w.append(t);});</script>
+</body>
+</html>

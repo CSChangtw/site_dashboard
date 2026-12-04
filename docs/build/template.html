@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title$ $subtitle$</title>
+<style>
+$css_inline$
+</style>
+</head>
+<body>
+<header id="title-block-header"><h1 class="title">$title$</h1><p class="subtitle">$subtitle$</p></header>
+<div class="wrap">
+<nav id="TOC" aria-label="目錄"><h2 class="toch">目錄</h2>
+$table-of-contents$
+</nav>
+<main>
+$body$
+</main>
+</div>
+<a class="totop" href="#title-block-header" aria-label="回到頂端">↑</a>
+<script>document.querySelectorAll('main table').forEach(t=>{const w=document.createElement('div');w.className='table-wrap';t.before(w);w.append(t);});</script>
+</body>
+</html>
