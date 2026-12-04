@@ -5,11 +5,12 @@ import logging
 import math
 import os
 import random
+import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -73,6 +74,7 @@ def seed():
         if os.getenv("SEED_DEMO") == "1" and not db.scalars(select(Camera)).first():
             seed_demo(db, site)
         db.commit()
+        push.vapid_keys(db)  # 啟動時先產生推播金鑰，避免第一次使用時多個請求同時產生
 
 
 def seed_demo(db: Session, site: Site):
@@ -203,11 +205,41 @@ def user_dict(u: User) -> dict:
     return {"id": u.id, "username": u.username, "display_name": u.display_name, "role": u.role, "active": u.active}
 
 
+# 登入失敗次數限制：同一帳號 15 分鐘內錯 5 次、同一來源 IP 錯 20 次，暫停登入 15 分鐘
+LOGIN_WINDOW = int(os.getenv("LOGIN_LOCK_SECONDS", "900"))
+LOGIN_MAX_USER, LOGIN_MAX_IP = int(os.getenv("LOGIN_MAX_FAILS", "5")), int(os.getenv("LOGIN_MAX_FAILS_IP", "20"))
+_fails: dict[str, list[float]] = {}
+
+
+def _recent(key: str) -> list[float]:
+    t = time.time() - LOGIN_WINDOW
+    lst = [x for x in _fails.get(key, []) if x > t]
+    if lst:
+        _fails[key] = lst
+    else:
+        _fails.pop(key, None)
+    return lst
+
+
 @app.post("/api/auth/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    ip = request.client.host if request.client else "?"
+    ku, ki = "u:" + body.username.lower(), "ip:" + ip
+    fu, fi = _recent(ku), _recent(ki)
+    if len(fu) >= LOGIN_MAX_USER or len(fi) >= LOGIN_MAX_IP:
+        wait = int(min(fu or fi) + LOGIN_WINDOW - time.time()) // 60 + 1
+        raise HTTPException(429, f"登入失敗次數過多，請 {wait} 分鐘後再試")
     u = db.scalars(select(User).where(User.username == body.username)).first()
     if not u or not u.active or not check_pw(body.password, u.pw_hash):
+        for k in (ku, ki):
+            _fails.setdefault(k, []).append(time.time())
+        if len(_fails) > 10000:  # 防止大量隨機帳號塞爆記憶體
+            for k in list(_fails):
+                _recent(k)
+        if len(fu) + 1 >= LOGIN_MAX_USER:
+            log.warning("帳號 %s 登入失敗次數過多，暫停 %d 分鐘（來源 %s）", body.username, LOGIN_WINDOW // 60, ip)
         raise HTTPException(401, "帳號或密碼錯誤")
+    _fails.pop(ku, None)
     return {"token": make_token(u), "user": user_dict(u)}
 
 
@@ -465,6 +497,10 @@ async def ingest_detections(meta: str = Form(...), image: UploadFile | None = Fi
         tmp = SNAP_DIR / f"{cam.id}.tmp"
         tmp.write_bytes(data)
         tmp.replace(SNAP_DIR / f"{cam.id}.jpg")
+    n_back = db.execute(update(Risk).where(Risk.camera_id == cam.id, Risk.kind == "camera_offline", Risk.status == "open")
+                        .values(status="resolved", resolved_at=now(), resolved_by="系統", note="鏡頭已恢復回報")).rowcount
+    if n_back:
+        db.add(Event(level="info", message=f"{cam.code} {cam.name}：鏡頭恢復連線，離線風險自動結案"))
     new = await apply_findings(db, evaluate(objects, cam.zones), cam) if cam.ai_enabled else []
     if random.random() < 0.01:
         db.execute(delete(Detection).where(Detection.ts < datetime.now() - timedelta(hours=24)))

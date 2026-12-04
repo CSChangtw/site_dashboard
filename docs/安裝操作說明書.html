@@ -1334,7 +1334,8 @@ class="warn">尚未上傳模型前無法模糊</span></td>
 </tr>
 <tr class="odd">
 <td>人員進入機具<b class="term">作業半徑</b></td>
-<td>人員位於機具範圍外擴 50% 內（怪手為高，其他機具為中）</td>
+<td>人員位於機具範圍外擴 50%
+內（怪手為高，其他機具為中）；整個人在機具輪廓內且只見上半身者視為駕駛室操作手，不列計（每台最多一人）</td>
 <td>高 / 中</td>
 </tr>
 <tr class="even">
@@ -1354,7 +1355,8 @@ class="warn">尚未上傳模型前無法模糊</span></td>
 </tr>
 <tr class="odd">
 <td>監視器離線</td>
-<td>超過 2 分鐘沒有畫面</td>
+<td>超過 2 分鐘沒有畫面；<span
+class="warn">鏡頭恢復回報後自動結案</span></td>
 <td>低</td>
 </tr>
 </tbody>
@@ -1593,6 +1595,8 @@ IoT」會顯示最近一次收到數據的時間；儀表板右上「現場即�
 <li>按 <strong>傳送測試通知</strong> 確認</li>
 </ol>
 <p><strong>電腦（Chrome、Edge）</strong>：直接在網頁按「我的通知」開啟即可。</p>
+<p><span
+class="warn">多人共用的手機或電腦</span>：按「登出」會同時關閉這台裝置的通知；下一位使用者登入後如需通知，請自行在「我的通知」重新開啟。</p>
 <p>高風險通知會持續顯示直到點開，並使用較長的震動。收不到時請檢查：手機的「勿擾模式」、瀏覽器或
 App 的通知權限、省電模式是否限制背景活動。</p>
 </section>
@@ -1808,6 +1812,12 @@ Schedule）計算。先找出計畫曲線上達到目前實際進度的時間點
 </tbody>
 </table>
 <p>系統每 10 分鐘更新一次本月實際進度；過去月份保留當時的紀錄。</p>
+<div class="warn">
+<p><strong>注意</strong>　多個工項使用同一自動來源（例如「地下室混凝土」與「地上混凝土」，或兩項都用
+AI 工序「鋼筋作業」）時，<span
+class="warn">系統依開始月份分段累計</span>：前一項只計到下一項開始的前一天，最後一項延續到今天，同一筆澆置量或人時不會重複計入。<span
+class="warn">同一來源的工項不可同月開始</span>，存檔時會提示。</p>
+</div>
 </section>
 <section id="建立工項" class="level2">
 <h2>11.2 建立工項</h2>
@@ -2069,6 +2079,12 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb22-1"><a href=
 <td>網路中斷或伺服器重啟，會自動重連；持續出現請檢查伺服器</td>
 </tr>
 <tr class="even">
+<td>登入顯示「失敗次數過多」</td>
+<td><b class="warn">同一帳號 15 分鐘內輸錯 5 次（同一來源 IP 錯 20
+次）會暫停登入 15 分鐘</b>，時間到自動解除；可用
+<code>LOGIN_MAX_FAILS</code>、<code>LOGIN_LOCK_SECONDS</code> 調整</td>
+</tr>
+<tr class="odd">
 <td>忘記管理員密碼</td>
 <td>由其他管理員重設；若無，在伺服器執行
 <code>docker compose exec db psql -U site site -c "delete from users where username='admin'"</code>

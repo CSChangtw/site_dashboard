@@ -86,3 +86,77 @@ def test_overdue_project_keeps_updating(client):
 def test_camera_stale_follows_interval(client, admin):
     from app.metrics import stale_seconds
     assert stale_seconds(2) == 30 and stale_seconds(60) == 130
+
+
+# ---------- 第二輪：已知限制的改善 ----------
+def test_shared_concrete_source_split_by_period(client):
+    """地下室、地上兩項都以混凝土計量時，各自只累計自己期間內的澆置量。"""
+    from sqlalchemy import delete
+    from app.db import SessionLocal
+    from app.models import DailyStat, WorkItem
+    from app import wbs
+    with SessionLocal() as db:
+        db.execute(delete(WorkItem))
+        db.execute(delete(DailyStat).where(DailyStat.key == "concrete"))
+        a = WorkItem(name="地下室", weight=1, unit="m³", plan_qty=1000, start_month="2024-01", end_month="2024-06", source="concrete")
+        b = WorkItem(name="地上", weight=1, unit="m³", plan_qty=1000, start_month="2024-07", end_month="2024-12", source="concrete")
+        db.add_all([a, b, DailyStat(day=date(2024, 3, 1), key="concrete", value=100), DailyStat(day=date(2024, 8, 1), key="concrete", value=40),
+                    DailyStat(day=date(2025, 2, 1), key="concrete", value=5)])  # 逾期後的澆置仍算入最後一項
+        db.flush()
+        today = date(2025, 3, 1)
+        assert wbs.estimate(db, a, today)[0] == 100 and wbs.estimate(db, b, today)[0] == 45
+        db.rollback()
+
+
+def test_same_source_same_month_rejected(client, admin):
+    it = {"name": "結構A", "weight": 1, "plan_qty": 10, "start_month": "2026-01", "end_month": "2026-06", "source": "concrete"}
+    r = client.put("/api/wbs", headers=admin, json=[it, {**it, "name": "結構B"}])
+    assert r.status_code == 400 and "重複" in r.json()["detail"]
+
+
+def test_camera_offline_auto_closed(client, admin):
+    from app.db import SessionLocal
+    from app.models import Risk
+    cid = client.post("/api/cameras", headers=admin, json={"name": "離線測試"}).json()["id"]
+    with SessionLocal() as db:
+        db.add(Risk(camera_id=cid, kind="camera_offline", level="l", title="監視器離線", detail="", fix="", owner=""))
+        db.commit()
+    client.post("/api/ingest/detections", headers=EDGE, data={"meta": json.dumps({"camera_id": cid, "objects": []})})
+    assert not [r for r in client.get("/api/risks", headers=admin).json() if r["camera_id"] == cid and r["status"] == "open"]
+    client.delete(f"/api/cameras/{cid}", headers=admin)
+
+
+def test_excavator_operator_ignored():
+    from app.rules import evaluate
+    ex = {"cls": "excavator", "box": [0.4, 0.4, 0.3, 0.3]}
+    cab = {"cls": "person", "box": [0.45, 0.45, 0.04, 0.08], "helmet": True}  # 駕駛室內、只見上半身
+    assert not [f for f in evaluate([ex, cab]) if f.kind == "near_machine"]
+    walker = {"cls": "person", "box": [0.72, 0.45, 0.05, 0.2], "helmet": True}
+    f = [f for f in evaluate([ex, cab, walker]) if f.kind == "near_machine"]
+    assert len(f) == 1 and "1 人" in f[0].detail
+
+
+def test_login_rate_limited(client):
+    from app import main
+    for _ in range(5):
+        assert client.post("/api/auth/login", json={"username": "ghost", "password": "x"}).status_code == 401
+    r = client.post("/api/auth/login", json={"username": "ghost", "password": "x"})
+    assert r.status_code == 429 and "分鐘" in r.json()["detail"]
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "admin-pass-1"}).status_code == 200
+    main._fails.clear()
+
+
+def test_vapid_created_once(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from app.db import SessionLocal
+    from app import push
+
+    def get(_):
+        with SessionLocal() as db:
+            return push.vapid_keys(db)["public"]
+    from app.models import Setting
+    with SessionLocal() as db:  # 清掉啟動時產生的金鑰，模擬第一次使用時多個請求同時要金鑰
+        db.delete(db.get(Setting, "vapid"))
+        db.commit()
+    with ThreadPoolExecutor(8) as ex:
+        assert len(set(ex.map(get, range(16)))) == 1

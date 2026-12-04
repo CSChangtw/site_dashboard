@@ -282,6 +282,15 @@ def put_wbs(items: list[ItemIn], db: Session = Depends(get_db)):
             raise HTTPException(400, f"「{it.name}」結束月份早於開始月份")
         if it.source == "ai" and (not it.activity or it.rate <= 0):
             raise HTTPException(400, f"「{it.name}」使用 AI 概估時需填工序名稱與生產力")
+    # 同一自動來源的工項：開始月份不可相同，系統依開始月份切分累計期間，避免同一筆澆置量或人時重複計入
+    seen = {}
+    for it in items:
+        key = "concrete" if it.source == "concrete" else ("act:" + it.activity) if it.source == "ai" else None
+        if key and (key, it.start_month) in seen:
+            raise HTTPException(400, f"「{seen[(key, it.start_month)]}」與「{it.name}」使用相同的自動來源且同月開始，"
+                                     "請合併為一項或錯開開始月份（系統依開始月份分段累計，避免重複計算）")
+        if key:
+            seen[(key, it.start_month)] = it.name
     old = {w.id: w for w in db.scalars(select(WorkItem)).all()}
     keep = set()
     for i, it in enumerate(items):

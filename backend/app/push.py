@@ -7,6 +7,7 @@ import hmac
 import json
 import logging
 import os
+import threading
 
 import httpx
 from cryptography.hazmat.primitives import serialization
@@ -25,10 +26,20 @@ ENV_LINE_TO = [t for t in os.getenv("LINE_TO", "").split(",") if t]
 
 
 # ---------- Web Push 金鑰 ----------
+_vapid_lock = threading.Lock()
+
+
 def vapid_keys(db: Session) -> dict:
-    """第一次使用時產生 VAPID 金鑰並存入資料庫。金鑰變更會讓所有手機需重新開啟通知。"""
+    """第一次使用時產生 VAPID 金鑰並存入資料庫。金鑰變更會讓所有手機需重新開啟通知。
+    以鎖避免兩個請求同時產生兩組金鑰；伺服器啟動時也會先產生一次（見 main.seed）。"""
     k = settings.get(db, "vapid")
-    if not k.get("private"):
+    if k.get("private"):
+        return k
+    with _vapid_lock:
+        db.expire_all()
+        k = settings.get(db, "vapid")
+        if k.get("private"):
+            return k
         v = Vapid02()
         v.generate_keys()
         pub = v.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)

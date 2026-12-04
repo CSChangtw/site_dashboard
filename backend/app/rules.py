@@ -45,6 +45,20 @@ def _inside(pt, box, pad=0.0):
     return box[0] - pad * box[2] <= x <= box[0] + box[2] * (1 + pad) and box[1] - pad * box[3] <= y <= box[1] + box[3] * (1 + pad)
 
 
+def _overlap(a, b) -> float:
+    """a 有多少比例的面積落在 b 裡面。"""
+    w = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+    h = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    return max(0.0, w) * max(0.0, h) / (a[2] * a[3]) if a[2] > 0 and a[3] > 0 else 0.0
+
+
+def _operator(persons: list[dict], mbox) -> dict | None:
+    """機具框內、幾乎整個人都在機具輪廓中，且只看得到上半身（框高不到機具一半）的人，視為駕駛室內的操作手。
+    每台機具最多排除一人。"""
+    cands = [p for p in persons if _overlap(p["box"], mbox) >= 0.85 and p["box"][3] < mbox[3] * 0.5]
+    return max(cands, key=lambda p: _overlap(p["box"], mbox)) if cands else None
+
+
 def evaluate(objects: list[dict], zones: list[dict] | None = None) -> list[Finding]:
     out: list[Finding] = []
     persons = [o for o in objects if o.get("cls") == "person"]
@@ -67,6 +81,9 @@ def evaluate(objects: list[dict], zones: list[dict] | None = None) -> list[Findi
     worst = None
     for m in (o for o in objects if o.get("cls") in MACHINES):
         near = [p for p in persons if _inside(_center(p["box"]), m["box"], pad=0.5)]
+        op = _operator(near, m["box"])
+        if op is not None:
+            near.remove(op)  # 駕駛室內的操作手不算闖入作業半徑
         if near:
             cand = ("h" if m["cls"] == "excavator" else "m", len(near), MACHINES[m["cls"]])
             if worst is None or (cand[0] == "h", cand[1]) > (worst[0] == "h", worst[1]):

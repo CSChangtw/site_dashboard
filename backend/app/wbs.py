@@ -52,13 +52,34 @@ def bump(db: Session, key: str, value: float, mode: str = "add", day: date | Non
         row.value = max(row.value, value)
 
 
-def estimate(db: Session, it: WorkItem, today: date) -> tuple[float, str]:
-    start = month_start(it.start_month)
+def stat_key(it: WorkItem) -> str | None:
     if it.source == "concrete":
-        auto = stat_sum(db, "concrete", start, today)
+        return "concrete"
+    if it.source == "ai" and it.activity:
+        return "act:" + it.activity
+    return None
+
+
+def count_window(db: Session, it: WorkItem, today: date) -> tuple[date, date]:
+    """自動計量的累計期間。多個工項共用同一來源（例如地下室、地上兩項混凝土）時，
+    各自只計算自己期間內的量，避免重複計入；最後一個工項延續到今天（工程逾期仍持續累計）。"""
+    start, end = month_start(it.start_month), today
+    key = stat_key(it)
+    later = [w for w in db.scalars(select(WorkItem).where(WorkItem.id != it.id)).all()
+             if stat_key(w) == key and w.start_month > it.start_month]
+    if later:
+        end = min(today, month_start(min(w.start_month for w in later)) - timedelta(days=1))
+    return start, end
+
+
+def estimate(db: Session, it: WorkItem, today: date) -> tuple[float, str]:
+    if it.source == "concrete":
+        start, end = count_window(db, it, today)
+        auto = stat_sum(db, "concrete", start, end) if end >= start else 0.0
         return it.done_qty + auto, f"起算 {it.done_qty:g} + 澆置累計 {auto:g} m³"
     if it.source == "ai" and it.activity:
-        hrs = stat_sum(db, "act:" + it.activity, start, today) / 3600
+        start, end = count_window(db, it, today)
+        hrs = (stat_sum(db, "act:" + it.activity, start, end) if end >= start else 0.0) / 3600
         return it.done_qty + hrs * it.rate, f"起算 {it.done_qty:g} + AI「{it.activity}」{hrs:.0f} 人時 × {it.rate:g}"
     return it.done_qty, "人工回報"
 

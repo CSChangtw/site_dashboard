@@ -57,7 +57,15 @@ $('loginForm').addEventListener('submit', async e => {
     start();
   } catch (err) { $('loginErr').textContent = err.message; }
 });
-$('logoutBtn').addEventListener('click', showLogin);
+// 登出：先取消這台裝置的推播，避免共用手機繼續收到上一位使用者的通知
+$('logoutBtn').addEventListener('click', async () => {
+  try {
+    const s = await currentSub();
+    if (s) { await api('/api/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: s.endpoint }) }).catch(() => {}); await s.unsubscribe(); }
+  } catch (e) { /* 無推播或離線時照常登出 */ }
+  pushOn = false; LS.set('sd_push_user', 0);
+  showLogin();
+});
 
 /* ---------- 資料載入與即時連線 ---------- */
 async function load() {
@@ -91,6 +99,12 @@ setInterval(() => { if (token && !ws) load(); }, 30000);
 async function start() {
   try { me = await api('/api/me'); } catch (e) { return; }
   $('who').textContent = `${me.display_name || me.username}（${ROLE_NAME[me.role]}）`;
+  // 換人登入（例如上一位登入逾期未登出）：這台裝置原本的推播屬於別人，先取消，需要時由新使用者重新開啟
+  currentSub().then(async s => {
+    const owner = LS.get('sd_push_user', null);  // null：舊版沒有紀錄，視為本人
+    if (s && owner !== null && owner !== me.id) { await s.unsubscribe(); pushOn = false; }
+    LS.set('sd_push_user', me.id);
+  }).catch(() => {});
   $('settingsBtn').hidden = !can('admin');
   $('camAdmin').hidden = !can('admin'); $('camViewer').hidden = can('admin');
   if (can('admin')) loadCams();
