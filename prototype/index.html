@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工地即時資訊儀表板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a site control room screen, dense, factual, ordered
+   IDEA the safety-yellow site signboard and the CCTV wall of a site office
+   PICTURE the live camera wall with AI boxes drawn over workers, machines and materials
+   COLOUR white / night concrete ground, safety yellow fields, ink, red for risk, green for OK
+   TYPE Barlow Condensed for figures (signage) + Noto Sans TC for text
+   LAYOUT laptop: yellow board band, cameras 3/5 + figures 2/5, then charts in rows; phone: stacked, cameras first */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131417);--ink:light-dark(#17181b,#ecebe6);--mut:light-dark(#5d5f66,#a4a6ad);--pan:light-dark(#f3f1ec,#1c1e22);--line:light-dark(#dcd8cf,#30333a);--yel:#ffc61a;--yink:#1a1600;--acc:light-dark(#a87400,#ffc61a);--red:light-dark(#d42e22,#ff5a4c);--grn:light-dark(#1b8a4b,#3fcf7f);--blu:light-dark(#2d64c8,#7aa7ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.num,.big{font-family:"Barlow Condensed","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.08;letter-spacing:-.01em;margin:0;font-weight:900;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.15;margin:0 0 6px;font-weight:900;text-wrap:balance}
+h3{font-size:17px;margin:0 0 10px;font-weight:700}
+p{margin:0 0 12px;max-width:70ch}
+.wrap{max-width:1280px;margin:0 auto}
+.band{padding:clamp(24px,3.5vw,52px) max(4vw,16px)}
+.board{background:var(--yel);color:var(--yink);position:relative;padding-bottom:clamp(30px,3.5vw,48px)}
+.board::after{content:"";position:absolute;left:0;right:0;bottom:0;height:14px;background:repeating-linear-gradient(-45deg,#17181b 0 14px,var(--yel) 14px 28px)}
+.bhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 32px;align-items:end}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:10px}
+.meta b{font-weight:700}
+.clock{text-align:right}
+.clock .big{font-size:clamp(40px,5vw,64px);line-height:1;font-weight:700;white-space:nowrap}
+.sample{font-size:13px;opacity:.8}
+.grid{display:grid;gap:18px}
+.g-top{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.g2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pan{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:16px}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ph h3{margin:0}
+.ph small{color:var(--mut);font-size:13px}
+.cam{position:relative;aspect-ratio:16/9;background:#2a2c30;border-radius:8px;overflow:hidden}
+.cam svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.osd{position:absolute;left:10px;top:8px;color:#fff;font:600 14px "Barlow Condensed",sans-serif;text-shadow:0 1px 2px #000;display:flex;gap:10px;align-items:center}
+.rec{width:9px;height:9px;border-radius:50%;background:#ff3b2f;display:inline-block}
+.aibar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;margin-top:12px;align-items:center}
+.aibar .st{font-weight:700;font-size:17px}
+.tag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;margin:2px 4px 2px 0;background:var(--bg)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ctl .btn{min-height:40px}
+.setp{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px;display:grid;gap:12px}
+.srow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.srow label{font-weight:700;min-width:6em}
+.srow small{color:var(--mut);font-size:13px}
+input[type=range]{width:min(320px,100%);accent-color:var(--acc);height:44px}
+select,.setp input[type=text]{font:16px "Noto Sans TC",sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+select{width:auto}
+.setp td input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.setp table{font-size:14px}
+.setp .tbl{max-height:300px;overflow:auto}
+#camNo{font-size:28px;font-weight:700}
+[hidden]{display:none!important}
+.wall{display:grid;gap:8px}
+.wall button{all:unset;cursor:pointer;position:relative;border-radius:6px;outline:2px solid transparent}
+.wall button[aria-pressed=true]{outline:3px solid var(--yel)}
+.wall button:focus-visible{outline:3px solid var(--blu)}
+.wall .osd{font-size:13px;left:6px;top:4px}
+.wall .alert{position:absolute;right:6px;top:5px;background:#ff3b2f;color:#fff;font-size:12px;padding:1px 7px;border-radius:99px}
+.off{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:14px;background:#0006}
+.thumbs button{all:unset;cursor:pointer;border-radius:6px;overflow:hidden;outline:2px solid transparent;position:relative;min-height:44px}
+.thumbs button[aria-pressed=true]{outline-color:var(--yel)}
+.thumbs button:focus-visible{outline:3px solid var(--blu)}
+.thumbs .cam{border-radius:6px}
+.thumbs span{position:absolute;left:5px;bottom:3px;color:#fff;font-size:12px;text-shadow:0 1px 2px #000}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi .l{font-size:14px;color:var(--mut);line-height:1.35}
+.kpi .big{font-size:clamp(36px,4vw,50px);font-weight:700;line-height:1.05}
+.kpi .big small{font-size:.45em;font-weight:500;margin-left:3px}
+.kpi .d{font-size:13px;overflow-wrap:anywhere}
+.kpi .d span{white-space:nowrap}
+.kpi .big{white-space:nowrap;overflow:hidden;text-overflow:clip}
+.up{color:var(--grn)}.dn{color:var(--red)}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;background:var(--ink)}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"Noto Sans TC",sans-serif;font-size:13px;fill:var(--mut)}
+.rows{display:grid;gap:9px}
+.row{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px}
+.row .bar{height:16px;background:var(--line);border-radius:3px;position:relative;overflow:hidden}
+.row .bar i{position:absolute;inset:0 auto 0 0;background:var(--acc)}
+.row .bar i.r{background:var(--red)}.row .bar i.g{background:var(--grn)}
+.row .v{text-align:right;white-space:nowrap;font-family:"Barlow Condensed",sans-serif;font-size:16px;font-weight:600}
+.risk{display:grid;gap:10px}
+.rk{background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:8px;padding:11px 13px}
+.rk.m{border-left-color:var(--acc)}.rk.l{border-left-color:var(--blu)}
+.rk.done{opacity:.55}
+.rk .t{font-weight:700;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rk .w{font-size:13px;color:var(--mut)}
+.rk .fix{font-size:14px;margin:6px 0 8px}
+.btn{font:500 14px "Noto Sans TC",sans-serif;min-height:40px;padding:6px 14px;border-radius:7px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.o{background:transparent;color:var(--ink)}
+.btn:focus-visible{outline:3px solid var(--blu);outline-offset:2px}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:310px;overflow:auto}
+.log li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.log time{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:15px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:16px;height:3px;margin-right:5px;vertical-align:4px}
+.sec{border-top:1px solid var(--line)}
+.lead{font-size:17px;color:var(--mut);max-width:72ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:500}
+.arch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:18px}
+.layer{padding:16px;border:1px solid var(--line);margin-left:-1px;background:var(--pan);position:relative}
+.layer:first-child{border-radius:10px 0 0 10px}.layer:last-child{border-radius:0 10px 10px 0}
+.layer h3{display:flex;align-items:center;gap:8px}
+.layer h3 b{background:var(--yel);color:var(--yink);font-family:"Barlow Condensed";padding:0 8px;border-radius:4px}
+.layer ul{margin:0;padding-left:18px;font-size:15px}
+.layer:not(:last-child)::after{content:"";position:absolute;right:-11px;top:50%;width:20px;height:20px;background:var(--yel);clip-path:polygon(0 0,100% 50%,0 100%);z-index:1}
+.ideas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.idea{border-top:4px solid var(--ink);padding-top:10px}
+.idea p{font-size:15px;margin:0}
+.mob{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;margin-top:16px}
+.phone{width:min(300px,100%);border:10px solid #17181b;border-radius:36px;background:var(--bg);overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.phone .sb{display:flex;justify-content:space-between;font:600 13px "Barlow Condensed";padding:6px 16px 2px}
+.phone .hd{background:var(--yel);color:var(--yink);padding:8px 14px 10px}
+.phone .hd b{font-size:16px;display:block}
+.phone .body{padding:10px 12px;display:grid;gap:8px;font-size:13px}
+.push{background:var(--pan);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:8px;padding:7px 9px}
+.mk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mk div{border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.mk .num{font-size:24px;font-weight:700;line-height:1;display:block}
+.tabbar{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);font-size:12px;text-align:center;padding:7px 0 10px;color:var(--mut)}
+.tabbar span:first-child{color:var(--ink);font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.steps .pan h3 .num{font-size:22px;color:var(--acc);margin-right:6px}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:120px;font:15px/1.5 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+footer{color:var(--mut);font-size:13px}
+.fl{display:flex;flex-direction:column}.fl .fig{flex:1}
+@media(min-width:1600px){.wrap{max-width:1840px}body{font-size:17px}.g-top{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)}.kpi .big{font-size:60px}.fig{min-height:360px}.log{max-height:380px}}
+@media(min-width:2400px){.wrap{max-width:2300px}body{font-size:19px}h1{font-size:60px}.kpi .big{font-size:74px}.row{font-size:16px}}
+@media(max-width:980px){.ideas{grid-template-columns:repeat(2,minmax(0,1fr))}.g-top,.g2{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.arch{grid-template-columns:repeat(2,minmax(0,1fr))}.layer{border-radius:0!important;margin:-1px 0 0 -1px}.layer::after{display:none}}
+@media(max-width:480px){.kpis{gap:8px}.kpi{padding:10px}.kpi .big{font-size:clamp(26px,9vw,40px)}.kpi .big small{font-size:.42em;margin-left:2px}.pan{padding:12px}}
+@media(max-width:600px){.thumbs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.thumbs button{flex:0 0 42%;scroll-snap-align:start}.bhead{grid-template-columns:minmax(0,1fr)}.clock{text-align:left}.g3,.arch,.steps,.ideas{grid-template-columns:minmax(0,1fr)}.mob{grid-template-columns:minmax(0,1fr);justify-items:center}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:5.5em}.stack td::before{content:attr(data-l);float:inline-start;width:5em;margin-inline-start:-5.5em;color:var(--mut)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band board">
+ <div class="wrap bhead">
+  <div>
+   <h1>今日進度落後計畫 <span id="gap">3.4</span>%，<span id="hiN">2</span> 項高風險待處置</h1>
+   <div class="meta"><span><b>工地</b> 新北市 A 棟住宅新建工程（RC 14F/B3）</span><span><b>工期</b> 第 14 / 24 月</span><span><b>天氣</b> 多雲 24°C　陣風 9 m/s</span></div>
+   <div class="sample">以下畫面與數據皆為設計示範用的模擬資料</div>
+  </div>
+  <div class="clock"><div class="big num" id="clk">--:--:--</div><div id="dt"></div></div>
+ </div>
+</header>
+
+<main>
+<section class="band">
+ <div class="wrap grid g-top">
+  <div class="pan">
+   <div class="ph"><h3>監視器畫面 · AI 即時判識</h3><div class="ctl"><span class="tag" id="lay"></span><button class="btn o" id="setBtn" aria-expanded="false" aria-controls="setp">鏡頭設定</button><button class="btn o" id="fsBtn">全螢幕</button></div></div>
+   <div class="setp" id="setp" hidden>
+    <div class="srow"><label for="camN">接入鏡頭數</label><input type="range" id="camN" min="1" max="16" step="1"><output id="camNo" class="num" for="camN"></output><small>1–16 路，依邊緣主機授權</small></div>
+    <div class="srow"><label for="mode">畫面版面</label><select id="mode"><option value="auto">自動（依螢幕寬度）</option><option value="focus">主畫面＋縮圖</option><option value="grid">宮格電視牆</option></select><small id="modeHint"></small></div>
+    <div class="tbl"><table class="stack"><thead><tr><th>編號</th><th>名稱</th><th>串流位址</th><th>AI 判識</th></tr></thead><tbody id="camT"></tbody></table></div>
+    <div class="srow"><button class="btn o" id="reset">恢復預設</button><small>設定儲存在這台裝置的瀏覽器；正式系統存在雲端，所有裝置同步</small></div>
+   </div>
+   <div class="cam" id="main"></div>
+   <div class="wall" id="wall" hidden></div>
+   <div class="aibar">
+    <div><div class="st" id="act"></div><div id="tags"></div></div>
+    <div class="num" style="font-size:30px;font-weight:700;text-align:right" id="conf"></div>
+   </div>
+   <div class="thumbs" id="thumbs"></div>
+  </div>
+  <div class="pan">
+   <div class="ph"><h3>現場即時數量</h3><small>影像辨識 + 門禁 + IoT 融合</small></div>
+   <div class="kpis">
+    <div class="kpi"><div class="l">在場人員</div><div class="big num"><span id="kW">86</span><small>人</small></div><div class="d"><span class="up">門禁 88</span>　影像去重 86</div></div>
+    <div class="kpi"><div class="l">安全帽配戴率</div><div class="big num"><span id="kH">97.7</span><small>%</small></div><div class="d dn">2 人未配戴 · CAM-02</div></div>
+    <div class="kpi"><div class="l">機具運轉 / 進場</div><div class="big num">7<small>/ 9 台</small></div><div class="meter"><i style="width:78%"></i></div></div>
+    <div class="kpi"><div class="l">今日混凝土澆置</div><div class="big num">126<small>/ 180 m³</small></div><div class="meter"><i style="width:70%"></i></div></div>
+    <div class="kpi"><div class="l">累計進度（AI 估）</div><div class="big num"><span id="kA">54.6</span><small>%</small></div><div class="d dn">計畫 58.0% · −3.4%</div></div>
+    <div class="kpi"><div class="l">無事故天數</div><div class="big num">213<small>天</small></div><div class="d up">本月虛驚事件 4 件</div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap grid g2">
+  <div class="pan fl">
+   <div class="ph"><h3>進度 S 曲線：AI 預估完工延後約 18 天</h3><div class="legend"><span><i style="background:var(--mut)"></i>計畫</span><span><i style="background:var(--ink)"></i>實際</span><span><i style="background:var(--acc)"></i>AI 預測</span></div></div>
+   <div class="fig" id="scurve"></div>
+  </div>
+  <div class="pan">
+   <div class="ph"><h3>潛在風險與處置措施</h3><small id="openN"></small></div>
+   <div class="risk" id="risks"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap grid g3">
+  <div class="pan"><div class="ph"><h3>人員：依工種</h3><small>人</small></div><div class="rows" id="trades"></div></div>
+  <div class="pan"><div class="ph"><h3>機具：今日稼動率</h3><small>%</small></div><div class="rows" id="equip"></div></div>
+  <div class="pan"><div class="ph"><h3>材料：庫存可用天數</h3><small>天</small></div><div class="rows" id="mats"></div></div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap grid g2">
+  <div class="pan fl"><div class="ph"><h3>工區風險熱區（平面）</h3><small>依近 1 小時事件加權</small></div><div class="fig" id="map" style="min-height:280px"></div></div>
+  <div class="pan"><div class="ph"><h3>AI 事件紀錄</h3><small>自動寫入施工日誌</small></div><ul class="log" id="log"></ul></div>
+ </div>
+</section>
+
+<section class="band sec">
+ <div class="wrap">
+  <h2>系統架構：影像在工地端先判識，只把結果與片段送上雲</h2>
+  <p class="lead">監視器串流（RTSP）就近進入邊緣 AI 主機推論，降低頻寬與延遲；雲端平台匯整影像結果、門禁、IoT 與 BIM 排程，計算儀表數據並推播到電腦與手機。</p>
+  <div class="arch">
+   <div class="layer"><h3><b>1</b>現場感知</h3><ul><li>IP 監視器（固定 + 塔吊俯視 + 360°）</li><li>門禁閘門 / 人臉或 RFID 打卡</li><li>機具 GPS、引擎時數、塔吊荷重</li><li>環境：風速、噪音、PM2.5、溫濕度</li><li>地磅、材料 QR 進場</li></ul></div>
+   <div class="layer"><h3><b>2</b>邊緣 AI</h3><ul><li>工業電腦 + GPU，同時處理 16–32 路</li><li>物件偵測、姿態、分割、追蹤</li><li>危險即時判斷 &lt; 1 秒，現場廣播</li><li>斷網時本地暫存，恢復後回補</li><li>人臉模糊後才上傳</li></ul></div>
+   <div class="layer"><h3><b>3</b>雲端平台</h3><ul><li>時序資料庫 + 影像片段儲存</li><li>多來源去重與融合計數</li><li>BIM 4D 進度比對、S 曲線預測</li><li>風險規則引擎 + 處置工作流</li><li>大型語言模型產生日報與問答</li></ul></div>
+   <div class="layer"><h3><b>4</b>應用端</h3><ul><li>工務所大螢幕儀表板</li><li>手機 App / PWA 遠端查看</li><li>LINE / App 推播告警</li><li>業主、監造唯讀入口</li><li>報表匯出（日報、週報、職安紀錄）</li></ul></div>
+  </div>
+ </div>
+</section>
+
+<section class="band sec">
+ <div class="wrap">
+  <h2>AI 判識內容：從畫面推算「誰、什麼、做到哪」</h2>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>判識項目</th><th>方法</th><th>產出指標</th><th>目標精度</th></tr></thead>
+   <tbody>
+    <tr><td>人員與個人防護具</td><td>物件偵測（人、安全帽、反光背心、安全帶）+ 多鏡頭追蹤去重</td><td>在場人數、工種分佈、PPE 配戴率</td><td>mAP ≥ 0.90</td></tr>
+    <tr><td>機具種類與狀態</td><td>偵測 + 動作判斷（怪手挖掘/迴轉/待機），結合 GPS 與引擎訊號</td><td>機具數、稼動率、閒置時數</td><td>狀態正確率 ≥ 85%</td></tr>
+    <tr><td>材料堆置</td><td>分割（鋼筋、模板、磚、管材）+ 無人機體積估算 + 進場 QR</td><td>庫存量、可用天數、缺料預警</td><td>體積誤差 ± 10%</td></tr>
+    <tr><td>施工狀態</td><td>視覺語言模型描述畫面，對照工序庫（綁筋、組模、澆置、拆模）</td><td>各區目前工序、作業人數</td><td>工序判讀 ≥ 85%</td></tr>
+    <tr><td>進度量測</td><td>影像 / 點雲與 BIM 元件比對，完成的柱、牆、樓板逐一勾稽</td><td>實際完成率、S 曲線、完工預測</td><td>與月估驗差 ≤ 3%</td></tr>
+    <tr><td>危險行為與環境</td><td>電子圍籬、開口邊緣距離、吊物下方人員、煙火偵測</td><td>風險事件、等級、處置時效</td><td>漏報率 ≤ 5%</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band sec">
+ <div class="wrap">
+  <h2>風險規則庫：每個告警都附處置步驟與負責人</h2>
+  <p class="lead">告警分三級。高風險在現場立即廣播並推播工地主任；中風險 15 分鐘內須指派；低風險彙入日報。處置後需上傳改善照片，AI 再次比對確認才結案。</p>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>情境</th><th>觸發條件</th><th>等級</th><th>處置措施</th></tr></thead>
+   <tbody>
+    <tr><td>吊掛作業下方有人</td><td>塔吊荷重 &gt; 0 且吊物投影範圍內偵測到人員</td><td>高</td><td>現場語音廣播、塔吊司機艙警示燈、信號手淨空後續吊</td></tr>
+    <tr><td>高處開口無護欄</td><td>BIM 標記開口處無護欄，或人員距邊緣 &lt; 2 m 未掛安全帶</td><td>高</td><td>立即停工、補設護欄 / 安全網、職安人員到場確認</td></tr>
+    <tr><td>未戴安全帽 / 背心</td><td>同一人連續 10 秒未偵測到 PPE</td><td>中</td><td>推播該區領班、廣播提醒，累計 3 次列入承包商考核</td></tr>
+    <tr><td>強風或豪雨</td><td>陣風 ≥ 10 m/s 或中央氣象署警特報</td><td>中</td><td>塔吊停止作業、收整輕質材料、檢查施工架繫牆</td></tr>
+    <tr><td>機具與人員過近</td><td>怪手迴轉半徑內有人，或倒車盲區偵測</td><td>高</td><td>機具端聲光警示、自動減速（支援車種）、設置指揮人員</td></tr>
+    <tr><td>材料堆置過高 / 占用通道</td><td>分割面積侵入逃生通道或高度超過 1.8 m</td><td>低</td><td>通知物料組重堆，列入日報追蹤</td></tr>
+    <tr><td>動火作業無監視人</td><td>偵測火花 / 焊接光且 5 m 內無滅火器與看火人員</td><td>中</td><td>暫停動火、補齊滅火器、確認動火許可單</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band sec">
+ <div class="wrap">
+  <h2>手機、平板、大螢幕：同一套儀表板自動調整版面</h2>
+  <div class="mob">
+   <div class="phone" aria-label="手機版畫面示意">
+    <div class="sb"><span id="pclk">14:32</span><span>5G ▮▮▮</span></div>
+    <div class="hd"><b>A 棟住宅新建工程</b>進度 54.6%（−3.4%）</div>
+    <div class="body">
+     <div class="push"><b style="color:var(--red)">高風險 · CAM-03</b><br>吊物下方 2 人 · 14:31<br><span style="color:var(--mut)">點擊查看 10 秒片段</span></div>
+     <div class="mk"><div>在場人員<span class="num">86</span></div><div>PPE 配戴<span class="num">97.7%</span></div><div>機具運轉<span class="num">7/9</span></div><div>混凝土<span class="num">126 m³</span></div></div>
+     <div class="cam" id="pcam"></div>
+     <div style="display:flex;gap:6px"><span class="btn" style="flex:1;text-align:center;font-size:13px;min-height:auto">指派處置</span><span class="btn o" style="flex:1;text-align:center;font-size:13px;min-height:auto">通話領班</span></div>
+    </div>
+    <div class="tabbar"><span>總覽</span><span>畫面</span><span>風險</span><span>日報</span></div>
+   </div>
+   <div>
+    <ul style="padding-left:20px;margin:0">
+     <li><b>依螢幕寬度自動換版</b>：手機（600px 以下）單欄堆疊、縮圖左右滑動；平板（600–999px）雙欄；桌機（1000–1599px）監視器 3/5 + 數據 2/5；大螢幕 / 電視牆（1600px 以上）放大字級、監視器自動改為宮格牆，4K 螢幕再加大。</li>
+<li><b>鏡頭數可設定</b>：每個工地可接 1–16 路監視器，可設定名稱、串流位址、是否啟用 AI；鏡頭多時自動改用宮格，有風險的畫面標紅。</li>
+<li><b>響應式 PWA</b>：可加入手機主畫面，不必上架也能用；需要時再包成 iOS / Android App。工務所大螢幕可開全螢幕模式輪播。</li>
+     <li><b>推播分級</b>：高風險即時推播並響鈴；中風險僅推播；低風險只進每日摘要，避免告警疲勞。</li>
+     <li><b>省流量看畫面</b>：預設看 AI 標註後的快照，點開才拉即時串流（WebRTC / HLS 低延遲），行動網路也順。</li>
+     <li><b>權限分級</b>：工地主任可處置；業主、監造只能看；分包商只看自己工區。登入採 SSO + 兩步驟驗證。</li>
+     <li><b>現場回報</b>：拍照、語音輸入就能新增缺失或結案，AI 自動判斷照片是否已改善。</li>
+     <li><b>多工地切換</b>：總公司主管一個畫面看所有工地的進度與風險排名。</li>
+    </ul>
+    <p style="margin-top:12px;color:var(--mut);font-size:14px">本頁本身即為響應式設計：用手機開啟就是手機版排版，拉寬視窗或投到大螢幕即切換為電視牆版。</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band sec">
+ <div class="wrap">
+  <h2>其他創新作法</h2>
+  <div class="ideas">
+   <div class="idea"><h3>BIM 數位孿生比對</h3><p>每天把影像與無人機點雲疊到 BIM 模型上，完成的構件自動上色，進度不再靠人工估。</p></div>
+   <div class="idea"><h3>AI 自動施工日誌</h3><p>每日 17:00 由語言模型彙整出工人數、機具、天氣、完成工項與異常，產出符合公共工程格式的日報草稿，工地主任確認即可送出。</p></div>
+   <div class="idea"><h3>自然語言問工地</h3><p>直接問「今天 3F 樓板誰在做？」「本週哪個分包商 PPE 違規最多？」，系統查資料並附畫面回答。</p></div>
+   <div class="idea"><h3>預測型風險</h3><p>結合明日天氣、排定工項與歷史事件，前一晚預報「明日高風險時段與工區」，排入早會宣導。</p></div>
+   <div class="idea"><h3>UWB 定位與電子圍籬</h3><p>安全帽內建定位標籤，進入危險區、倒地不動或心率異常時自動求救，室內樓層也能定位。</p></div>
+   <div class="idea"><h3>塔吊防碰撞</h3><p>多台塔吊的旋轉角度與吊鉤高度即時運算，交會前自動警示並在儀表板顯示 3D 動態。</p></div>
+   <div class="idea"><h3>材料自動補貨</h3><p>依每日用量與排程估算剩餘天數，低於安全天數即通知採購並排定進場時段，避免現場堆置過多。</p></div>
+   <div class="idea"><h3>碳排與環境追蹤</h3><p>依機具運轉時數、混凝土與鋼筋用量即時估算碳排，噪音與粉塵超標自動啟動灑水。</p></div>
+   <div class="idea"><h3>隱私與資料治理</h3><p>人臉邊緣端模糊、影像保存 30 天自動刪除、存取紀錄留存，符合個資法並取得勞工告知同意。</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band sec">
+ <div class="wrap">
+  <h2>導入步驟：三階段，先求看得到，再求算得準</h2>
+  <div class="steps">
+   <div class="pan"><h3><span class="num">1</span>第 1–2 個月 · 看得到</h3><p>既有監視器接上邊緣主機、建立儀表板與手機版；先上線人數、PPE、電子圍籬三項判識。</p></div>
+   <div class="pan"><h3><span class="num">2</span>第 3–5 個月 · 算得準</h3><p>串接門禁、機具 GPS、IoT 與材料進場；以本工地影像微調模型；BIM 4D 進度比對上線。</p></div>
+   <div class="pan"><h3><span class="num">3</span>第 6 個月起 · 想得遠</h3><p>預測型風險、AI 日報、自然語言問答與多工地總覽；以實際成效（事故、延誤、人力）檢討擴大。</p></div>
+  </div>
+  <details>
+   <summary>貼上自己的數據試試看（JSON）</summary>
+   <p style="font-size:14px;color:var(--mut)">欄位：workers 人數、helmet 配戴率 %、actual 實際進度 %、plan 計畫進度 %、high 高風險件數</p>
+   <textarea id="ta">{"workers":86,"helmet":97.7,"actual":54.6,"plan":58.0,"high":2}</textarea>
+   <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="apply">套用</button><span id="msg" style="font-size:14px"></span></div>
+  </details>
+  <footer style="margin-top:24px">設計示範 · 工地名稱、畫面與數據均為模擬</footer>
+ </div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+/* ---------- camera scenes ---------- */
+const tpl=[
+ {id:'CAM-01',name:'北側塔吊俯視',act:'3F 樓板鋼筋綁紮',conf:94,tags:['人員 14','鋼筋堆 2','塔吊 吊掛中'],bg:'slab',
+  obj:[['w',120,200,1],['w',190,215,1],['w',260,190,1],['w',330,225,1],['w',410,205,1],['rebar',470,250],['rebar',60,270]]},
+ {id:'CAM-02',name:'南側出入口',act:'材料進場卸貨',conf:91,tags:['人員 6','卡車 1','未戴安全帽 2'],bg:'gate',
+  obj:[['truck',300,200],['w',160,230,1],['w',220,240,0],['w',540,235,0],['w',590,225,1]]},
+ {id:'CAM-03',name:'東側吊掛區',act:'模板吊運',conf:88,tags:['人員 5','吊物下方有人','怪手 1'],bg:'crane',
+  obj:[['load',300,95],['w',280,250,1],['w',330,255,1],['exc',470,210],['w',120,245,1]]},
+ {id:'CAM-04',name:'B1 機電區',act:'管線配置',conf:86,tags:['人員 4','高空工作車 1','動火 0'],bg:'base',
+  obj:[['lift',380,170],['w',180,240,1],['w',250,235,1],['w',520,245,1]]}
+];
+function bgSVG(t){
+ const sky=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fa9bf"/><stop offset="1" stop-color="#c9d3d8"/></linearGradient></defs>`;
+ if(t==='base')return `<rect width="640" height="360" fill="#3b3e44"/><rect y="70" width="640" height="20" fill="#56595f"/><rect y="270" width="640" height="90" fill="#4a4d52"/>`+[80,240,400,560].map(x=>`<rect x="${x}" y="90" width="26" height="180" fill="#6d7076"/><rect x="${x+20}" y="90" width="6" height="180" fill="#55585d"/>`).join('')+`<path d="M0 110h640M0 125h640" stroke="#b56b2c" stroke-width="5"/>`;
+ let s=sky+`<rect width="640" height="360" fill="url(#sk)"/>`;
+ if(t==='slab')return s+`<rect y="150" width="640" height="210" fill="#9a9a94"/>`+Array.from({length:22},(_,i)=>`<path d="M${i*32} 150 L${i*32-60} 360" stroke="#6b4b2e" stroke-width="2"/>`).join('')+Array.from({length:7},(_,i)=>`<path d="M0 ${165+i*30}H640" stroke="#6b4b2e" stroke-width="2"/>`).join('');
+ if(t==='gate')return s+`<rect x="0" y="60" width="200" height="140" fill="#b9b6ad"/>`+[0,1,2,3].map(i=>`<rect x="${20+i*45}" y="80" width="28" height="24" fill="#5a6470"/><rect x="${20+i*45}" y="130" width="28" height="24" fill="#5a6470"/>`).join('')+`<rect y="200" width="640" height="160" fill="#7b7b76"/><rect x="0" y="190" width="640" height="12" fill="#ffc61a"/><path d="M0 196h640" stroke="#17181b" stroke-width="12" stroke-dasharray="16 16"/>`;
+ if(t==='crane')return s+`<rect x="60" y="20" width="14" height="250" fill="#ffc61a"/><rect x="40" y="30" width="560" height="10" fill="#ffc61a"/><path d="M60 30 L67 6 L74 30" fill="#ffc61a"/><path d="M320 40 V95" stroke="#222" stroke-width="2"/><rect y="270" width="640" height="90" fill="#8d8a80"/><rect x="420" y="120" width="220" height="150" fill="#a9a69c"/>`+[0,1,2].map(i=>`<rect x="440" y="${135+i*42}" width="180" height="6" fill="#7b786f"/>`).join('');
+ return s;
+}
+function objSVG(o,boxes){
+ const [k,x,y,h]=o;let g='',b;
+ if(k==='w'){g=`<rect x="${x-9}" y="${y-28}" width="18" height="32" rx="5" fill="${h?'#ff8a1f':'#2f5d8a'}"/><circle cx="${x}" cy="${y-36}" r="8" fill="#e0b48c"/>${h?`<path d="M${x-10} ${y-38}a10 10 0 0 1 20 0z" fill="#fff"/>`:''}<rect x="${x-8}" y="${y+4}" width="6" height="18" fill="#333"/><rect x="${x+2}" y="${y+4}" width="6" height="18" fill="#333"/>`;b=[x-16,y-50,32,76,h?'人員·安全帽':'未戴安全帽',h?'ok':'bad']}
+ if(k==='rebar'){g=Array.from({length:6},(_,i)=>`<rect x="${x}" y="${y+i*5}" width="110" height="4" fill="${i%2?'#6b3d22':'#8a5232'}"/>`).join('');b=[x-6,y-8,122,44,'鋼筋 約 4.2 t','mat']}
+ if(k==='truck'){g=`<rect x="${x}" y="${y}" width="170" height="70" fill="#d9d6cf"/><rect x="${x+170}" y="${y+20}" width="55" height="50" rx="6" fill="#2f5d8a"/><rect x="${x+180}" y="${y+28}" width="30" height="18" fill="#a9c6dd"/><circle cx="${x+40}" cy="${y+75}" r="13" fill="#222"/><circle cx="${x+190}" cy="${y+75}" r="13" fill="#222"/>`;b=[x-6,y-8,240,104,'卡車·卸貨','eq']}
+ if(k==='load'){g=`<rect x="${x-40}" y="${y}" width="80" height="34" fill="#a06a3a"/><path d="M${x} ${y} l-30 -40 M${x} ${y} l30 -40" stroke="#222"/>`;b=[x-48,y-6,96,46,'吊物·模板 0.8 t','eq']}
+ if(k==='exc'){g=`<rect x="${x}" y="${y+30}" width="110" height="22" rx="10" fill="#333"/><rect x="${x+10}" y="${y}" width="80" height="32" fill="#ffc61a"/><rect x="${x+50}" y="${y-18}" width="36" height="22" fill="#ffc61a"/><path d="M${x+10} ${y+10} L${x-50} ${y-30} L${x-70} ${y+30}" stroke="#e0a800" stroke-width="10" fill="none"/>`;b=[x-80,y-40,200,100,'怪手·迴轉中','eq']}
+ if(k==='lift'){g=`<rect x="${x}" y="${y}" width="90" height="16" fill="#ffc61a"/><path d="M${x+10} ${y+16} L${x+80} ${y+70} M${x+80} ${y+16} L${x+10} ${y+70}" stroke="#555" stroke-width="5"/><rect x="${x-5}" y="${y+70}" width="100" height="22" fill="#2f5d8a"/>`;b=[x-10,y-8,110,108,'高空工作車','eq']}
+ boxes.push(b);return g;
+}
+const col={ok:'#3fcf7f',bad:'#ff3b2f',mat:'#ffc61a',eq:'#7aa7ff'};
+function camSVG(c,small,jit){
+ const boxes=[];let o='';if(c.ai===false)small='off';
+ for(const ob of c.obj){const d=jit&&ob[0]==='w'?[ob[0],ob[1]+(rnd()-.5)*10,ob[2],ob[3]]:ob;o+=objSVG(d,boxes)}
+ let bx='';
+ if(c.bg==='crane')bx+=`<rect x="250" y="135" width="120" height="150" fill="#ff3b2f" opacity=".18"/><text x="256" y="152" style="fill:#fff;font-size:13px;font-weight:700;stroke:none">吊物投影危險區</text>`;
+ if(small!=='off')for(const [x,y,w,h,l,t] of boxes){bx+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${col[t]}" stroke-width="${small?4:2.5}"/>`;if(!small)bx+=`<rect x="${x}" y="${y-18}" width="${l.length*13+10}" height="18" fill="${col[t]}"/><text x="${x+5}" y="${y-4}" style="fill:#111;font-size:13px;stroke:none;font-weight:700">${l}</text>`}
+ return small==='off'?`<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">${bgSVG(c.bg)}${o}</svg><div class="off">AI 判識已關閉</div>`:`<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">${bgSVG(c.bg)}${o}${bx}</svg>`;
+}
+
+const defNames=['北側塔吊俯視','南側出入口','東側吊掛區','B1 機電區','西側施工架','5F 樓板','屋頂層','材料堆置區','地磅站','鋼筋加工場','混凝土泵車位','東南角圍籬','B2 停車層','電梯井','工務所門口','臨時用電箱'];
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=i=>'CAM-'+String(i+1).padStart(2,'0');
+const defCfg=()=>({n:4,mode:'auto',cams:defNames.map((n,i)=>({name:n,url:'rtsp://192.168.10.'+(101+i)+':554/stream1',ai:true}))});
+let cfg=defCfg();
+try{const sv=JSON.parse(localStorage.getItem('siteCamCfg'));if(sv&&sv.cams&&sv.cams.length===16){cfg=sv;cfg.n=Math.min(16,Math.max(1,+sv.n||4))}}catch(e){}
+const save=()=>{try{localStorage.setItem('siteCamCfg',JSON.stringify(cfg))}catch(e){}};
+const camAt=i=>{const t=tpl[i%4],c=cfg.cams[i];return {...t,id:pad(i),name:c.name||pad(i),ai:c.ai}};
+const devOf=w=>w<600?'手機':w<1000?'平板':w<1600?'桌機':'大螢幕';
+const effMode=()=>{if(cfg.n===1)return 'single';if(cfg.mode!=='auto')return cfg.mode;const w=innerWidth;return (w>=1600||(cfg.n>=9&&w>=1000))?'grid':'focus'};
+const colsFor=()=>{const w=innerWidth;return Math.min(Math.ceil(Math.sqrt(cfg.n)),w<600?2:w<1000?3:w<1600?4:5)};
+let cur=0,lastKey='';
+function drawMain(j){
+ const c=camAt(cur),m=effMode();
+ if(m==='grid'){const t=$('wall').children[cur];if(t)t.querySelector('.cam').innerHTML=camSVG(c,colsFor()>=3,j);return}
+ $('main').innerHTML=camSVG(c,false,j)+`<div class="osd"><span class="rec"></span>${c.id} ${esc(c.name)}　${new Date().toLocaleTimeString('zh-TW',{hour12:false})}</div>`;
+}
+function info(){
+ const c=camAt(cur);
+ $('act').textContent=c.ai===false?c.id+' '+c.name+'：AI 判識已關閉':'目前施工狀態：'+c.act+'（'+c.id+' '+c.name+'）';
+ $('conf').textContent=c.ai===false?'—':c.conf+'%';
+ $('tags').innerHTML=c.ai===false?'':c.tags.map(t=>`<span class="tag" style="${/未戴|下方/.test(t)?'border-color:var(--red);color:var(--red)':''}">${t}</span>`).join('');
+ for(const box of [$('thumbs'),$('wall')])[...box.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));
+}
+function selCam(i){cur=i;if(effMode()!=='grid')drawMain(false);info()}
+function layout(){
+ if(cur>=cfg.n)cur=0;
+ const m=effMode(),cols=colsFor(),sm=cols>=3;
+ $('main').hidden=m==='grid';$('thumbs').hidden=m!=='focus';$('wall').hidden=m!=='grid';
+ if(m==='focus')$('thumbs').innerHTML=Array.from({length:cfg.n},(_,i)=>{const c=camAt(i);return `<button aria-label="${c.id} ${esc(c.name)}"><div class="cam">${camSVG(c,true,false)}</div><span>${c.id}</span></button>`}).join('');
+ if(m==='grid'){$('wall').style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;$('wall').innerHTML=Array.from({length:cfg.n},(_,i)=>{const c=camAt(i),al=c.ai!==false&&c.tags.some(t=>/未戴|下方/.test(t));return `<button aria-label="${c.id} ${esc(c.name)}"><div class="cam">${camSVG(c,sm,false)}</div><div class="osd"><span class="rec"></span>${c.id} ${esc(c.name)}</div>${al?'<span class="alert">風險</span>':''}</button>`}).join('')}
+ for(const box of [$('thumbs'),$('wall')])[...box.children].forEach((b,i)=>b.addEventListener('click',()=>selCam(i)));
+ if(m!=='grid')drawMain(false);
+ info();
+ const mn={single:'單畫面',focus:'主畫面＋縮圖',grid:cols+' 欄宮格'}[m];
+ $('lay').textContent=`${devOf(innerWidth)} · ${mn} · ${cfg.n} 路`;
+ $('modeHint').textContent=cfg.mode==='auto'?'目前自動選用：'+mn:'';
+ lastKey=m+cols;
+}
+function camTable(){
+ $('camT').innerHTML=cfg.cams.slice(0,cfg.n).map((c,i)=>`<tr><td>${pad(i)}</td><td><input type="text" id="cn${i}" data-i="${i}" data-k="name" value="${esc(c.name)}" aria-label="${pad(i)} 名稱"></td><td><input type="text" id="cu${i}" data-i="${i}" data-k="url" value="${esc(c.url)}" aria-label="${pad(i)} 串流位址"></td><td><input type="checkbox" id="ca${i}" data-i="${i}" data-k="ai" ${c.ai!==false?'checked':''} aria-label="${pad(i)} AI 判識"></td></tr>`).join('');
+}
+function syncCtl(){$('camN').value=cfg.n;$('camNo').textContent=cfg.n+' 路';$('mode').value=cfg.mode}
+$('camN').addEventListener('input',e=>{cfg.n=+e.target.value;syncCtl();camTable();layout();save()});
+$('mode').addEventListener('change',e=>{cfg.mode=e.target.value;layout();save()});
+$('camT').addEventListener('change',e=>{const t=e.target,i=+t.dataset.i;if(!t.dataset.k)return;cfg.cams[i][t.dataset.k]=t.type==='checkbox'?t.checked:t.value.trim();layout();save()});
+$('reset').addEventListener('click',()=>{cfg=defCfg();syncCtl();camTable();layout();save()});
+$('setBtn').addEventListener('click',()=>{const p=$('setp'),o=p.hidden;p.hidden=!o;$('setBtn').setAttribute('aria-expanded',o)});
+$('fsBtn').addEventListener('click',()=>{const r=document.documentElement;try{const q=document.fullscreenElement?document.exitFullscreen():r.requestFullscreen();q&&q.catch&&q.catch(()=>{$('fsBtn').textContent='此檢視器不支援全螢幕'})}catch(e){$('fsBtn').textContent='此檢視器不支援全螢幕'}});
+let rsT;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const m=effMode(),k=m+colsFor();if(k!==lastKey)layout();else $('lay').textContent=$('lay').textContent.replace(/^\S+/,devOf(innerWidth))},150)});
+syncCtl();camTable();layout();
+$('pcam').innerHTML=camSVG(tpl[2],false,false);
+
+/* ---------- S curve ---------- */
+const M=24,NOW=14;
+const plan=Array.from({length:M+1},(_,m)=>100/(1+Math.exp(-(m-12)/3.6)));
+const p0=plan[0],pM=plan[M];for(let m=0;m<=M;m++)plan[m]=(plan[m]-p0)/(pM-p0)*100;
+const act=plan.map((v,m)=>m<=NOW?v*(1-0.06*m/NOW*(m/NOW)):null);
+const k=54.6/act[NOW];for(let m=0;m<=NOW;m++)act[m]*=k;
+const fc=[];for(let m=NOW;m<=M+1;m++){fc.push([m,Math.min(100,plan[Math.min(m-0.6,M)|0]+(plan[Math.min(m,M)]-plan[Math.min(m-1,M)])*0.4-(m<M?2.2:0))])}
+fc[0][1]=54.6;fc[fc.length-1]=[M+0.6,100];
+const sc=$('scurve');
+const drawS=()=>{
+ const W=sc.clientWidth,H=sc.clientHeight,L=40,R=W<520?18:70,T=14,B=30;
+ const X=m=>L+m/(M+1)*(W-L-R),Y=v=>T+(1-v/100)*(H-T-B);
+ const pl=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+ let s='';
+ for(const v of [0,25,50,75,100])s+=`<path d="M${L} ${Y(v)}H${W-R}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}%</text>`;
+ const step=W<520?6:3;
+ for(let m=0;m<=M;m+=step){const d=new Date(2025,9+m,1);s+=`<text x="${X(m)}" y="${H-8}" text-anchor="middle">${W<520?'':d.getFullYear()%100+'/'}${d.getMonth()+1}月</text>`}
+ s+=`<path d="M${X(NOW)} ${T}V${H-B}" stroke="var(--mut)" stroke-dasharray="3 4"/><text x="${X(NOW)+5}" y="${T+12}">今天</text>`;
+ s+=`<path d="${pl(plan.map((v,m)=>[m,v]))}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="6 5"/>`;
+ s+=`<path d="${pl(fc)}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
+ const a=act.slice(0,NOW+1).map((v,m)=>[m,v]);
+ s+=`<path d="${pl(a)}L${X(NOW)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="var(--ink)" opacity=".08"/><path d="${pl(a)}" fill="none" stroke="var(--ink)" stroke-width="3"/><circle cx="${X(NOW)}" cy="${Y(54.6)}" r="5" fill="var(--ink)"/>`;
+ s+=`<text x="${X(NOW)+8}" y="${Y(54.6)+18}" style="fill:var(--ink);font-weight:700">實際 54.6%</text><text x="${X(NOW)-8}" y="${Y(plan[NOW])-8}" text-anchor="end">計畫 ${plan[NOW].toFixed(1)}%</text>`;
+ if(W>=520)s+=`<text x="${X(M+0.6)}" y="${Y(100)+18}" text-anchor="end" style="fill:var(--acc);font-weight:700" dy="30">預測完工 2027/10/19</text>`;
+ sc.innerHTML=`<svg>${s}</svg>`;
+};
+const roS=new ResizeObserver(drawS);roS.observe(sc);
+
+/* ---------- risks ---------- */
+const risks=[
+ {lv:'h',t:'吊物下方有人員',w:'CAM-03 東側吊掛區 · 14:31 · 持續 40 秒',fix:'立即廣播淨空、塔吊暫停下放；信號手確認後續吊，並檢討吊運路線避開通道。',who:'工地主任 王○○'},
+ {lv:'h',t:'5F 樓板開口未設護欄',w:'CAM-01 北側 · 14:12 · BIM 開口比對',fix:'封閉開口周邊 2 m、補設護欄與安全網；完成後拍照上傳由 AI 複核。',who:'職安 陳○○'},
+ {lv:'m',t:'2 人未戴安全帽',w:'CAM-02 南側出入口 · 14:26',fix:'推播鋼筋班領班現場糾正；閘門端加裝 PPE 檢查，未戴者不得通行。',who:'鋼筋班 林○○'},
+ {lv:'m',t:'陣風 9 m/s 接近塔吊停機值',w:'氣象站 · 預估 16:00 達 11 m/s',fix:'15:30 前完成高處吊運，收整輕質模板與帆布；預排明日上午補做。',who:'塔吊組 張○○'},
+ {lv:'l',t:'模板堆置占用逃生通道',w:'CAM-04 B1 · 13:50',fix:'物料組 1 小時內移至指定堆置區，日報追蹤。',who:'物料 黃○○'}
+];
+const lvN={h:'高',m:'中',l:'低'};
+function drawRisks(){
+ $('risks').innerHTML=risks.map((r,i)=>`<div class="rk ${r.lv==='h'?'':r.lv} ${r.done?'done':''}"><div class="t"><span>${r.done?'✓ ':''}${r.t}</span><span class="tag">${lvN[r.lv]}風險</span></div><div class="w">${r.w}</div><div class="fix"><b>處置：</b>${r.fix}</div><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span class="w">負責：${r.who}</span><button class="btn ${r.done?'o':''}" data-i="${i}">${r.done?'復原':'標記已處置'}</button></div></div>`).join('');
+ const open=risks.filter(r=>!r.done),hi=open.filter(r=>r.lv==='h').length;
+ $('openN').textContent=`未結 ${open.length} 件`;$('hiN').textContent=hi;
+}
+$('risks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=risks[b.dataset.i];r.done=!r.done;addLog(r.done?'ok':'warn',(r.done?'已處置：':'重新開啟：')+r.t);drawRisks()});
+drawRisks();
+
+/* ---------- rows ---------- */
+const rows=(id,a,mx,cls)=>{$(id).innerHTML=a.map(([l,v,c])=>`<div class="row"><span>${l}</span><div class="bar"><i class="${c||cls||''}" style="width:${Math.min(100,v/mx*100)}%"></i></div><span class="v">${v}</span></div>`).join('')};
+rows('trades',[['鋼筋',24],['模板',21],['混凝土',12],['水電',11],['泥作',8],['機具操作',6],['管理/職安',4]],24);
+rows('equip',[['塔吊 1',88,'g'],['塔吊 2',81,'g'],['混凝土泵車',74,'g'],['怪手',62],['高空工作車',55],['堆高機',31,'r'],['發電機',0,'r']],100);
+rows('mats',[['鋼筋 #5',12,'g'],['鋼筋 #8',3,'r'],['模板',9,'g'],['磚',7],['電線管',5],['防水材',2,'r']],14);
+
+/* ---------- risk map ---------- */
+const mp=$('map');
+const zones=[['北區 塔吊1',0,0,2,1,.8],['5F 開口',2,0,1,1,1],['中庭 材料區',0,1,1,1,.35],['A 棟本體',1,1,2,1,.5],['南側出入口',0,2,2,1,.65],['東側吊掛區',2,2,1,1,.95]];
+const drawMap=()=>{
+ const W=mp.clientWidth,H=mp.clientHeight,cw=W/3,ch=H/3;
+ mp.innerHTML=`<svg>${zones.map(([n,x,y,w,h,v])=>`<rect x="${x*cw+3}" y="${y*ch+3}" width="${w*cw-6}" height="${h*ch-6}" rx="6" fill="color-mix(in srgb,var(--red) ${Math.round(v*70)}%,var(--pan))" stroke="var(--line)"/><text x="${x*cw+12}" y="${y*ch+24}" style="fill:${v>.6?'#fff':'var(--ink)'};font-weight:700;font-size:14px">${n}</text><text x="${x*cw+12}" y="${y*ch+42}" style="fill:${v>.6?'#fff':'var(--mut)'}">風險指數 ${Math.round(v*100)}</text>`).join('')}</svg>`;
+};
+const roM=new ResizeObserver(drawMap);roM.observe(mp);
+
+/* ---------- log ---------- */
+const lc={bad:'var(--red)',warn:'var(--acc)',ok:'var(--grn)',info:'var(--blu)'};
+const now=new Date();
+const hm=d=>d.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+const seedLog=[['bad','CAM-03 吊物下方偵測到 2 名人員，已現場廣播',1],['warn','CAM-02 2 人未戴安全帽，已推播鋼筋班領班',6],['info','混凝土車第 18 車進場（地磅 8.1 m³）',11],['bad','CAM-01 5F 樓板開口與 BIM 比對無護欄',20],['ok','B1 動火作業監視人到位，告警解除',34],['info','AI 判定 3F 樓板綁筋完成 72%，較昨日 +18%',48],['warn','陣風 9 m/s，預估 16:00 超過塔吊停機值',55]];
+$('log').innerHTML=seedLog.map(([t,m,ago])=>`<li><time>${hm(new Date(now-ago*60000))}</time><span><i class="dot" style="background:${lc[t]}"></i>${m}</span></li>`).join('');
+function addLog(t,m){const li=document.createElement('li');li.innerHTML=`<time>${hm(new Date())}</time><span><i class="dot" style="background:${lc[t]}"></i></span>`;li.lastChild.append(m);$('log').prepend(li)}
+const feed=['混凝土車第 19 車進場（地磅 8.0 m³）','CAM-04 偵測人員進入電子圍籬，3 秒後離開','AI 判定 4F 柱模組立完成 6/12 支','塔吊 2 吊掛次數今日累計 64 次','CAM-01 在場人員 15 人，工序：鋼筋綁紮'];
+let fi=0;
+
+/* ---------- clock & live ---------- */
+function tick(){
+ const d=new Date();
+ $('clk').textContent=d.toLocaleTimeString('zh-TW',{hour12:false});
+ $('dt').textContent=d.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+ $('pclk').textContent=hm(d);
+}
+tick();setInterval(tick,1000);
+if(!reduce){
+ setInterval(()=>drawMain(true),2000);
+ setInterval(()=>{addLog('info',feed[fi++%feed.length]);const w=84+Math.round(rnd()*4);$('kW').textContent=w},9000);
+}
+
+/* ---------- paste data ---------- */
+$('apply').addEventListener('click',()=>{
+ try{const d=JSON.parse($('ta').value);
+  const n=(v,f)=>Number.isFinite(+v)?String(+v):f;
+  $('kW').textContent=n(d.workers,$('kW').textContent);
+  $('kH').textContent=n(d.helmet,$('kH').textContent);
+  $('kA').textContent=n(d.actual,$('kA').textContent);
+  if(Number.isFinite(+d.actual)&&Number.isFinite(+d.plan))$('gap').textContent=Math.abs(d.plan-d.actual).toFixed(1);
+  if(Number.isFinite(+d.high))$('hiN').textContent=String(+d.high);
+  $('msg').textContent='已套用';$('msg').style.color='var(--grn)';
+ }catch(e){$('msg').textContent='JSON 格式錯誤：'+e.message;$('msg').style.color='var(--red)'}
+});
+}
+</script>
+</body>
+</html>

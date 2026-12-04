@@ -1,0 +1,2 @@
+# 實際 AI 推論需要（體積大，建議在有 NVIDIA GPU 的邊緣主機安裝對應 CUDA 版 PyTorch）
+ultralytics==8.3.100

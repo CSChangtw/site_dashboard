@@ -1,0 +1,47 @@
+# 雲端或工務所伺服器：docker compose up -d
+# 加上示範影像來源：docker compose --profile demo up -d
+# 加上 HTTPS（手機安裝 App 與推播通知需要）：docker compose --profile https up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: site
+      POSTGRES_USER: site
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?請在 .env 設定 DB_PASSWORD}
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U site"]
+      interval: 10s
+
+  server:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://site:${DB_PASSWORD}@db:5432/site
+    volumes: [serverdata:/data]
+    ports: ["8000:8000"]
+    depends_on: {db: {condition: service_healthy}}
+
+  edge-demo:
+    profiles: [demo]
+    build: {context: ./edge}
+    restart: unless-stopped
+    environment:
+      SERVER_URL: http://server:8000
+      EDGE_API_KEY: ${EDGE_API_KEY}
+      DEMO: "1"
+    depends_on: [server]
+
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?請在 .env 設定 SITE_DOMAIN}
+    volumes: [./deploy/Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data]
+    depends_on: [server]
+
+volumes: {dbdata: {}, serverdata: {}, caddydata: {}}

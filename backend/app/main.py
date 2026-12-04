@@ -1,0 +1,609 @@
+"""工地即時資訊儀表板：後端 API。"""
+import asyncio
+import json
+import logging
+import math
+import os
+import random
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from . import notify
+from .auth import ROLES, check_pw, current_user, edge_key, hash_pw, make_token, require, user_from_token
+from .db import DATA_DIR, Base, SessionLocal, engine, get_db
+from .metrics import add_months, dashboard, elapsed_months, risk_dict
+from .models import Camera, Detection, Event, MetricSnapshot, ProgressPoint, Risk, Site, User, now
+from .rules import Finding, evaluate, evaluate_metrics, finding, guess_activity
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("app")
+
+SNAP_DIR = DATA_DIR / "snapshots"
+SNAP_DIR.mkdir(parents=True, exist_ok=True)
+FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", Path(__file__).resolve().parents[2] / "frontend"))
+RISK_MERGE_MINUTES = int(os.getenv("RISK_MERGE_MINUTES", "10"))
+OFFLINE_AFTER = int(os.getenv("CAMERA_OFFLINE_SECONDS", "120"))
+LEVEL_RANK = {"l": 0, "m": 1, "h": 2}
+LEVEL_NAME = {"h": "高", "m": "中", "l": "低"}
+OBJ_CLASSES = {"person", "excavator", "truck", "mixer", "forklift", "crane_load", "lift", "rebar", "formwork", "fire", "smoke"}
+
+
+# ---------- 即時推送 ----------
+class Hub:
+    """WebSocket 連線管理。資料更新時通知前端重新抓取，最多每 2 秒一次，避免多鏡頭同時上傳時洗版。"""
+
+    def __init__(self):
+        self.clients: set[WebSocket] = set()
+        self.dirty = False
+
+    async def send(self, msg: dict):
+        dead = []
+        for ws in list(self.clients):
+            try:
+                await ws.send_json(msg)
+            except Exception:  # noqa: BLE001
+                dead.append(ws)
+        for ws in dead:
+            self.clients.discard(ws)
+
+    def poke(self):
+        self.dirty = True
+
+    async def loop(self):
+        while True:
+            await asyncio.sleep(2)
+            if self.dirty:
+                self.dirty = False
+                await self.send({"type": "update"})
+
+
+hub = Hub()
+
+
+# ---------- 啟動與示範資料 ----------
+def seed():
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        site = db.get(Site, 1)
+        if not site:
+            site = Site(id=1, name=os.getenv("SITE_NAME", "工地"), address=os.getenv("SITE_ADDRESS", ""))
+            db.add(site)
+        if not db.scalars(select(User)).first():
+            pw = os.getenv("ADMIN_PASSWORD") or "admin1234"
+            if not os.getenv("ADMIN_PASSWORD"):
+                log.warning("未設定 ADMIN_PASSWORD，管理員密碼為預設值 admin1234，請登入後立即修改。")
+            db.add(User(username=os.getenv("ADMIN_USER", "admin"), display_name="系統管理員", pw_hash=hash_pw(pw), role="admin"))
+        if os.getenv("SEED_DEMO") == "1" and not db.scalars(select(Camera)).first():
+            seed_demo(db, site)
+        db.commit()
+
+
+def seed_demo(db: Session, site: Site):
+    site.name = "A 棟住宅新建工程（示範）"
+    site.address = "新北市"
+    today = date.today()
+    y, mo = today.year, today.month - 13  # 讓今天落在第 14 個月
+    while mo <= 0:
+        y, mo = y - 1, mo + 12
+    start = date(y, mo, 1)
+    site.start_month = start.strftime("%Y-%m")
+    site.months = 24
+    site.last_incident = today - timedelta(days=213)
+    names = ["北側塔吊俯視", "南側出入口", "東側吊掛區", "B1 機電區"]
+    for i, n in enumerate(names):
+        zones = [{"name": "5F 樓板開口", "box": [0.82, 0.45, 0.16, 0.4], "level": "h"}] if i == 0 else []
+        db.add(Camera(code=f"CAM-{i + 1:02d}", name=n, rtsp_url=f"rtsp://192.168.10.{101 + i}:554/stream1", sort=i, zones=zones))
+    p0, p24 = 100 / (1 + math.exp(12 / 3.6)), 100 / (1 + math.exp(-12 / 3.6))
+    plans = [0.0] + [(100 / (1 + math.exp(-(k - 12) / 3.6)) - p0) / (p24 - p0) * 100 for k in range(1, 25)]
+    at = elapsed_months(start, today)  # 已過月數（含小數）
+    lag = lambda t: 1 - 0.06 * (t / 14) ** 2  # noqa: E731  示範用：進度逐漸落後
+    for k in range(1, 25):
+        ym = add_months(start, k - 1 + 0.5).strftime("%Y-%m")
+        if k <= int(at):  # 已結束的月份：月底累計
+            actual = round(plans[k] * lag(k), 1)
+        elif k == int(at) + 1:  # 本月：截至今天
+            pn = plans[k - 1] + (plans[k] - plans[k - 1]) * (at - int(at))
+            actual = round(pn * lag(at), 1)
+        else:
+            actual = None
+        db.add(ProgressPoint(month=ym, plan=round(plans[k], 1), actual=actual))
+    db.add(Event(level="info", message="系統啟動（示範模式）"))
+
+
+async def offline_watch():
+    """鏡頭超過 CAMERA_OFFLINE_SECONDS 沒有回報，開一筆低風險。"""
+    while True:
+        await asyncio.sleep(30)
+        try:
+            with SessionLocal() as db:
+                cut = datetime.now() - timedelta(seconds=OFFLINE_AFTER)
+                recent = datetime.now() - timedelta(hours=1)
+                for c in db.scalars(select(Camera).where(Camera.enabled.is_(True))).all():
+                    last = db.scalar(select(func.max(Detection.ts)).where(Detection.camera_id == c.id))
+                    if last and recent <= last < cut:
+                        await apply_findings(db, [finding("camera_offline", f"最後回報 {last:%H:%M:%S}")], c)
+                db.commit()
+        except Exception:  # noqa: BLE001
+            log.exception("離線檢查失敗")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    seed()
+    tasks = [asyncio.create_task(hub.loop()), asyncio.create_task(offline_watch())]
+    yield
+    for t in tasks:
+        t.cancel()
+
+
+app = FastAPI(title="工地即時資訊儀表板 API", version="1.0.0", lifespan=lifespan)
+
+
+def get_site(db: Session = Depends(get_db)) -> Site:
+    return db.get(Site, 1)
+
+
+async def apply_findings(db: Session, findings: list[Finding], cam: Camera | None) -> list[Risk]:
+    """同一鏡頭同類風險在 RISK_MERGE_MINUTES 內合併計次，不重複開單。"""
+    created = []
+    cid = cam.id if cam else None
+    merge_after = now() - timedelta(minutes=RISK_MERGE_MINUTES)
+    for f in findings:
+        r = db.scalars(select(Risk).where(Risk.kind == f.kind, Risk.camera_id.is_(cid) if cid is None else Risk.camera_id == cid,
+                                          Risk.status == "open", Risk.updated_at >= merge_after)).first()
+        if r:
+            r.hits += 1
+            r.updated_at = now()
+            r.detail = f.detail
+            if LEVEL_RANK[f.level] > LEVEL_RANK[r.level]:
+                r.level = f.level
+            continue
+        r = Risk(camera_id=cid, kind=f.kind, level=f.level, title=f.title, detail=f.detail, fix=f.fix, owner=f.owner)
+        db.add(r)
+        where = f"{cam.code} {cam.name}" if cam else "全區"
+        db.add(Event(level="bad" if f.level == "h" else "warn" if f.level == "m" else "info",
+                     message=f"{where}：{f.title}（{f.detail}）"))
+        created.append(r)
+    if created:
+        db.flush()
+        for r in created:
+            where = f"{cam.code} {cam.name}" if cam else "全區"
+            text = f"【{LEVEL_NAME[r.level]}風險】{r.title}\n位置：{where}\n狀況：{r.detail}\n處置：{r.fix}\n負責：{r.owner}"
+            asyncio.create_task(notify.send(r.level, text, {"risk_id": r.id, "level": r.level}))
+            await hub.send({"type": "risk", "id": r.id, "level": r.level, "title": r.title, "where": where, "detail": r.detail})
+    return created
+
+
+# ---------- 登入與使用者 ----------
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+def user_dict(u: User) -> dict:
+    return {"id": u.id, "username": u.username, "display_name": u.display_name, "role": u.role, "active": u.active}
+
+
+@app.post("/api/auth/login")
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    u = db.scalars(select(User).where(User.username == body.username)).first()
+    if not u or not u.active or not check_pw(body.password, u.pw_hash):
+        raise HTTPException(401, "帳號或密碼錯誤")
+    return {"token": make_token(u), "user": user_dict(u)}
+
+
+@app.get("/api/me")
+def me(u: User = Depends(current_user)):
+    return user_dict(u)
+
+
+class PasswordIn(BaseModel):
+    old_password: str
+    new_password: str = Field(min_length=8)
+
+
+@app.post("/api/me/password")
+def change_password(body: PasswordIn, u: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not check_pw(body.old_password, u.pw_hash):
+        raise HTTPException(400, "舊密碼錯誤")
+    db.get(User, u.id).pw_hash = hash_pw(body.new_password)
+    db.commit()
+    return {"ok": True}
+
+
+class UserIn(BaseModel):
+    username: str = Field(min_length=2, max_length=64)
+    password: str = Field(min_length=8)
+    display_name: str = ""
+    role: str = "viewer"
+
+
+class UserPatch(BaseModel):
+    display_name: str | None = None
+    role: str | None = None
+    active: bool | None = None
+    password: str | None = Field(default=None, min_length=8)
+
+
+@app.get("/api/users", dependencies=[Depends(require("admin"))])
+def list_users(db: Session = Depends(get_db)):
+    return [user_dict(u) for u in db.scalars(select(User).order_by(User.id)).all()]
+
+
+@app.post("/api/users", dependencies=[Depends(require("admin"))])
+def create_user(body: UserIn, db: Session = Depends(get_db)):
+    if body.role not in ROLES:
+        raise HTTPException(400, "角色錯誤")
+    if db.scalars(select(User).where(User.username == body.username)).first():
+        raise HTTPException(409, "帳號已存在")
+    u = User(username=body.username, display_name=body.display_name, role=body.role, pw_hash=hash_pw(body.password))
+    db.add(u)
+    db.commit()
+    return user_dict(u)
+
+
+@app.patch("/api/users/{uid}", dependencies=[Depends(require("admin"))])
+def update_user(uid: int, body: UserPatch, db: Session = Depends(get_db)):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404, "找不到使用者")
+    if body.role is not None:
+        if body.role not in ROLES:
+            raise HTTPException(400, "角色錯誤")
+        u.role = body.role
+    if body.display_name is not None:
+        u.display_name = body.display_name
+    if body.active is not None:
+        u.active = body.active
+    if body.password:
+        u.pw_hash = hash_pw(body.password)
+    db.commit()
+    return user_dict(u)
+
+
+# ---------- 工地設定 ----------
+class SiteIn(BaseModel):
+    name: str | None = None
+    address: str | None = None
+    start_month: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}$")
+    months: int | None = Field(default=None, ge=1, le=120)
+    last_incident: date | None = None
+    wind_limit: float | None = Field(default=None, gt=0, le=40)
+    max_cameras: int | None = Field(default=None, ge=1, le=64)
+
+
+@app.get("/api/site")
+def get_site_info(_: User = Depends(current_user), site: Site = Depends(get_site)):
+    return {"name": site.name, "address": site.address, "start_month": site.start_month, "months": site.months,
+            "last_incident": site.last_incident.isoformat() if site.last_incident else None,
+            "wind_limit": site.wind_limit, "max_cameras": site.max_cameras}
+
+
+@app.put("/api/site", dependencies=[Depends(require("admin"))])
+def update_site(body: SiteIn, db: Session = Depends(get_db)):
+    site = db.get(Site, 1)
+    for k, v in body.model_dump(exclude_unset=True).items():
+        setattr(site, k, v)
+    db.commit()
+    hub.poke()
+    return {"ok": True}
+
+
+# ---------- 鏡頭 ----------
+class Zone(BaseModel):
+    name: str = "禁區"
+    box: list[float] = Field(min_length=4, max_length=4)
+    level: str = Field(default="h", pattern="^[hml]$")
+
+
+class CameraIn(BaseModel):
+    name: str | None = Field(default=None, max_length=64)
+    rtsp_url: str | None = Field(default=None, max_length=512)
+    ai_enabled: bool | None = None
+    enabled: bool | None = None
+    sort: int | None = None
+    zones: list[Zone] | None = None
+
+
+def cam_dict(c: Camera, with_url: bool) -> dict:
+    d = {"id": c.id, "code": c.code, "name": c.name, "ai_enabled": c.ai_enabled, "enabled": c.enabled, "sort": c.sort,
+         "zones": c.zones or []}
+    if with_url:
+        d["rtsp_url"] = c.rtsp_url
+    return d
+
+
+@app.get("/api/cameras")
+def list_cameras(u: User = Depends(current_user), db: Session = Depends(get_db)):
+    # 串流位址常含帳密，只給管理員
+    return [cam_dict(c, u.role == "admin") for c in db.scalars(select(Camera).order_by(Camera.sort, Camera.id)).all()]
+
+
+@app.post("/api/cameras", dependencies=[Depends(require("admin"))])
+def create_camera(body: CameraIn, db: Session = Depends(get_db), site: Site = Depends(get_site)):
+    n = db.scalar(select(func.count()).select_from(Camera))
+    if n >= site.max_cameras:
+        raise HTTPException(400, f"已達鏡頭上限 {site.max_cameras} 路")
+    codes = set(db.scalars(select(Camera.code)).all())
+    i = 1
+    while f"CAM-{i:02d}" in codes:
+        i += 1
+    c = Camera(code=f"CAM-{i:02d}", name=body.name or f"鏡頭 {i}", rtsp_url=body.rtsp_url or "",
+               ai_enabled=True if body.ai_enabled is None else body.ai_enabled, sort=body.sort if body.sort is not None else n,
+               zones=[z.model_dump() for z in body.zones or []])
+    db.add(c)
+    db.add(Event(level="info", message=f"新增鏡頭 {c.code} {c.name}"))
+    db.commit()
+    hub.poke()
+    return cam_dict(c, True)
+
+
+@app.put("/api/cameras/{cid}", dependencies=[Depends(require("admin"))])
+def update_camera(cid: int, body: CameraIn, db: Session = Depends(get_db)):
+    c = db.get(Camera, cid)
+    if not c:
+        raise HTTPException(404, "找不到鏡頭")
+    data = body.model_dump(exclude_unset=True)
+    if "zones" in data:
+        data["zones"] = [z.model_dump() for z in body.zones or []]
+    for k, v in data.items():
+        setattr(c, k, v)
+    db.commit()
+    hub.poke()
+    return cam_dict(c, True)
+
+
+@app.delete("/api/cameras/{cid}", dependencies=[Depends(require("admin"))])
+def delete_camera(cid: int, db: Session = Depends(get_db)):
+    c = db.get(Camera, cid)
+    if not c:
+        raise HTTPException(404, "找不到鏡頭")
+    db.execute(delete(Detection).where(Detection.camera_id == cid))
+    db.add(Event(level="info", message=f"移除鏡頭 {c.code} {c.name}"))
+    db.delete(c)
+    db.commit()
+    (SNAP_DIR / f"{cid}.jpg").unlink(missing_ok=True)
+    hub.poke()
+    return {"ok": True}
+
+
+@app.get("/api/cameras/{cid}/snapshot")
+def snapshot(cid: int, _: User = Depends(current_user)):
+    p = SNAP_DIR / f"{cid}.jpg"
+    if not p.exists():
+        raise HTTPException(404, "尚無畫面")
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+# ---------- 邊緣主機上傳 ----------
+@app.get("/api/edge/cameras", dependencies=[Depends(edge_key)])
+def edge_cameras(db: Session = Depends(get_db)):
+    return [cam_dict(c, True) for c in db.scalars(select(Camera).where(Camera.enabled.is_(True)).order_by(Camera.sort)).all()]
+
+
+def clean_objects(raw) -> list[dict]:
+    out = []
+    for o in raw if isinstance(raw, list) else []:
+        try:
+            cls = str(o["cls"])
+            box = [min(1.0, max(0.0, float(v))) for v in o["box"]][:4]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if cls not in OBJ_CLASSES or len(box) != 4:
+            continue
+        d = {"cls": cls, "conf": round(float(o.get("conf", 1)), 3), "box": [round(v, 4) for v in box]}
+        for k in ("helmet", "vest"):
+            if isinstance(o.get(k), bool):
+                d[k] = o[k]
+        if isinstance(o.get("label"), str):
+            d["label"] = o["label"][:32]
+        out.append(d)
+    return out[:300]
+
+
+@app.post("/api/ingest/detections", dependencies=[Depends(edge_key)])
+async def ingest_detections(meta: str = Form(...), image: UploadFile | None = File(None), db: Session = Depends(get_db)):
+    try:
+        m = json.loads(meta)
+    except json.JSONDecodeError:
+        raise HTTPException(400, "meta 不是合法 JSON")
+    cam = db.get(Camera, m.get("camera_id")) if m.get("camera_id") else \
+        db.scalars(select(Camera).where(Camera.code == m.get("camera_code"))).first()
+    if not cam:
+        raise HTTPException(404, "找不到鏡頭")
+    objects = clean_objects(m.get("objects")) if cam.ai_enabled else []
+    persons = [o for o in objects if o["cls"] == "person"]
+    det = Detection(camera_id=cam.id, objects=objects, persons=len(persons),
+                    no_helmet=sum(1 for p in persons if p.get("helmet") is False),
+                    activity=str(m.get("activity") or guess_activity(objects))[:64] if cam.ai_enabled else "",
+                    activity_conf=float(m.get("activity_conf") or 0))
+    db.add(det)
+    if image is not None:
+        data = await image.read(4_000_001)
+        if len(data) > 4_000_000 or not data.startswith(b"\xff\xd8"):
+            raise HTTPException(400, "影像需為 4 MB 以下的 JPEG")
+        tmp = SNAP_DIR / f"{cam.id}.tmp"
+        tmp.write_bytes(data)
+        tmp.replace(SNAP_DIR / f"{cam.id}.jpg")
+    new = await apply_findings(db, evaluate(objects, cam.zones), cam) if cam.ai_enabled else []
+    if random.random() < 0.01:
+        db.execute(delete(Detection).where(Detection.ts < datetime.now() - timedelta(hours=24)))
+    db.commit()
+    hub.poke()
+    return {"ok": True, "new_risks": [r.id for r in new]}
+
+
+@app.post("/api/ingest/metrics", dependencies=[Depends(edge_key)])
+async def ingest_metrics(data: dict, db: Session = Depends(get_db), site: Site = Depends(get_site)):
+    """門禁、IoT、機具、材料數據。欄位見 README。"""
+    db.add(MetricSnapshot(data=data))
+    for e in data.get("events") or []:
+        if isinstance(e, dict) and e.get("message"):
+            db.add(Event(level=e.get("level", "info") if e.get("level") in ("bad", "warn", "ok", "info") else "info",
+                         message=str(e["message"])[:300]))
+    await apply_findings(db, evaluate_metrics(data, site.wind_limit), None)
+    if random.random() < 0.02:
+        db.execute(delete(MetricSnapshot).where(MetricSnapshot.ts < datetime.now() - timedelta(days=30)))
+    db.commit()
+    hub.poke()
+    return {"ok": True}
+
+
+# ---------- 儀表板、風險、進度 ----------
+@app.get("/api/dashboard")
+def get_dashboard(_: User = Depends(current_user), db: Session = Depends(get_db), site: Site = Depends(get_site)):
+    return dashboard(db, site)
+
+
+@app.get("/api/risks")
+def list_risks(status: str = "open", limit: int = 100, _: User = Depends(current_user), db: Session = Depends(get_db)):
+    q = select(Risk).order_by(Risk.created_at.desc()).limit(min(limit, 500))
+    if status != "all":
+        q = q.where(Risk.status == status)
+    cams = {c.id: c for c in db.scalars(select(Camera)).all()}
+    return [risk_dict(r, cams) for r in db.scalars(q).all()]
+
+
+class RiskPatch(BaseModel):
+    status: str = Field(pattern="^(open|resolved)$")
+    note: str = Field(default="", max_length=500)
+    owner: str | None = Field(default=None, max_length=64)
+
+
+@app.patch("/api/risks/{rid}")
+def update_risk(rid: int, body: RiskPatch, u: User = Depends(require("manager")), db: Session = Depends(get_db)):
+    r = db.get(Risk, rid)
+    if not r:
+        raise HTTPException(404, "找不到風險")
+    r.status = body.status
+    if body.note:
+        r.note = body.note
+    if body.owner is not None:
+        r.owner = body.owner
+    who = u.display_name or u.username
+    if body.status == "resolved":
+        r.resolved_at, r.resolved_by = now(), who
+        db.add(Event(level="ok", message=f"已處置：{r.title}（{who}）" + (f"：{body.note}" if body.note else "")))
+    else:
+        r.resolved_at, r.resolved_by = None, ""
+        r.updated_at = now()
+        db.add(Event(level="warn", message=f"重新開啟：{r.title}（{who}）"))
+    db.commit()
+    hub.poke()
+    return {"ok": True}
+
+
+@app.get("/api/events")
+def list_events(limit: int = 100, _: User = Depends(current_user), db: Session = Depends(get_db)):
+    return [{"ts": e.ts.isoformat(), "level": e.level, "message": e.message}
+            for e in db.scalars(select(Event).order_by(Event.ts.desc()).limit(min(limit, 1000))).all()]
+
+
+class ProgressIn(BaseModel):
+    month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    plan: float = Field(ge=0, le=100)
+    actual: float | None = Field(default=None, ge=0, le=100)
+
+
+@app.get("/api/progress")
+def get_progress(_: User = Depends(current_user), db: Session = Depends(get_db), site: Site = Depends(get_site)):
+    from .metrics import progress
+    return progress(db, site)
+
+
+@app.put("/api/progress", dependencies=[Depends(require("manager"))])
+def put_progress(rows: list[ProgressIn], db: Session = Depends(get_db)):
+    """以整份清單取代進度表（每月月底累計 %）。"""
+    months = [r.month for r in rows]
+    if len(set(months)) != len(months) or months != sorted(months):
+        raise HTTPException(400, "月份需遞增且不可重複")
+    db.execute(delete(ProgressPoint))
+    for r in rows:
+        db.add(ProgressPoint(month=r.month, plan=r.plan, actual=r.actual))
+    db.commit()
+    hub.poke()
+    return {"ok": True, "count": len(rows)}
+
+
+@app.get("/api/reports/daily")
+def daily_report(day: date | None = None, _: User = Depends(current_user), db: Session = Depends(get_db),
+                 site: Site = Depends(get_site)):
+    """施工日誌草稿：彙整當日人員、天氣、風險與進度。"""
+    day = day or date.today()
+    d0 = datetime.combine(day, datetime.min.time())
+    d1 = d0 + timedelta(days=1)
+    snaps = db.scalars(select(MetricSnapshot).where(MetricSnapshot.ts >= d0, MetricSnapshot.ts < d1)
+                       .order_by(MetricSnapshot.ts)).all()
+    gate_peak = max((s.data.get("workers_gate") or 0 for s in snaps), default=None)
+    last = snaps[-1].data if snaps else {}
+    w = last.get("weather") or {}
+    peaks = db.execute(select(Detection.camera_id, func.max(Detection.persons)).where(Detection.ts >= d0, Detection.ts < d1)
+                       .group_by(Detection.camera_id)).all()
+    risks = db.scalars(select(Risk).where(Risk.created_at >= d0, Risk.created_at < d1).order_by(Risk.created_at)).all()
+    cams = {c.id: c for c in db.scalars(select(Camera)).all()}
+    done = [r for r in risks if r.status == "resolved"]
+    mins = [(r.resolved_at - r.created_at).total_seconds() / 60 for r in done if r.resolved_at]
+    from .metrics import progress
+    pg = progress(db, site, day)
+    lines = [
+        f"{site.name} 施工日誌（{day:%Y/%m/%d}）",
+        "",
+        f"一、天氣：{w.get('desc', '—')}，氣溫 {w.get('temp', '—')}°C，最大陣風 {w.get('wind', '—')} m/s",
+        f"二、出工：門禁尖峰 {gate_peak if gate_peak is not None else '—'} 人；影像各鏡頭尖峰合計 {sum(p for _, p in peaks)} 人",
+    ]
+    trades = last.get("trades") or {}
+    if trades:
+        lines.append("　　工種：" + "、".join(f"{k} {v} 人" for k, v in trades.items()))
+    eq = last.get("equipment") or []
+    if eq:
+        lines.append("三、機具：" + "、".join(f"{e.get('name')} 稼動 {e.get('util', 0)}%" for e in eq))
+    c = last.get("concrete") or {}
+    if c:
+        lines.append(f"四、混凝土澆置：{c.get('done', 0)} / {c.get('plan', 0)} m³")
+    lines.append(f"五、風險事件：共 {len(risks)} 件（高 {sum(r.level == 'h' for r in risks)}、中 {sum(r.level == 'm' for r in risks)}、"
+                 f"低 {sum(r.level == 'l' for r in risks)}），已處置 {len(done)} 件"
+                 + (f"，平均處置 {sum(mins) / len(mins):.0f} 分鐘" if mins else ""))
+    for r in risks:
+        cam = cams.get(r.camera_id)
+        lines.append(f"　　{r.created_at:%H:%M} [{LEVEL_NAME[r.level]}] {r.title}（{cam.code if cam else '全區'}，{r.detail}）"
+                     f"－{'已處置 ' + (r.resolved_by or '') if r.status == 'resolved' else '處理中'}")
+    if pg.get("actual") is not None:
+        lines.append(f"六、進度：實際 {pg['actual']}%，計畫 {pg['plan_now']}%，差異 {pg['gap']:+}%"
+                     + (f"，預測完工 {pg['forecast_end']}" if pg.get("forecast_end") else ""))
+    return {"date": day.isoformat(), "text": "\n".join(lines)}
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.websocket("/ws")
+async def ws(websocket: WebSocket, token: str = ""):
+    with SessionLocal() as db:
+        try:
+            user_from_token(token, db)
+        except HTTPException:
+            await websocket.close(code=4401)
+            return
+    await websocket.accept()
+    hub.clients.add(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        hub.clients.discard(websocket)
+
+
+if FRONTEND_DIR.exists():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

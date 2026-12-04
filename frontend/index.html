@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffc61a">
+<title>工地即時資訊儀表板</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div id="login" class="login" hidden>
+ <form id="loginForm" class="loginBox">
+  <h1>工地即時資訊儀表板</h1>
+  <label for="lu">帳號</label><input id="lu" autocomplete="username" required>
+  <label for="lp">密碼</label><input id="lp" type="password" autocomplete="current-password" required>
+  <button class="btn" type="submit">登入</button>
+  <p class="err" id="loginErr" role="alert"></p>
+ </form>
+</div>
+
+<div id="toasts" class="toasts" aria-live="assertive"></div>
+
+<header class="band board">
+ <div class="wrap bhead">
+  <div>
+   <h1 id="finding">載入中…</h1>
+   <div class="meta"><span><b>工地</b> <span id="siteName">—</span></span><span><b>工期</b> <span id="siteMonth">—</span></span><span><b>天氣</b> <span id="weather">—</span></span></div>
+   <div class="meta small"><span id="conn" class="conn">連線中</span><span id="who"></span>
+    <span class="links"><button class="lnk" id="reportBtn">施工日誌</button><button class="lnk" id="usersBtn" hidden>帳號管理</button><button class="lnk" id="notifBtn">開啟通知</button><button class="lnk" id="logoutBtn">登出</button></span></div>
+  </div>
+  <div class="clock"><div class="big num" id="clk">--:--:--</div><div id="dt"></div></div>
+ </div>
+</header>
+
+<main>
+<section class="band">
+ <div class="wrap grid g-top">
+  <div class="pan">
+   <div class="ph"><h3>監視器畫面 · AI 即時判識</h3><div class="ctl"><span class="tag" id="lay"></span><button class="btn o" id="setBtn" aria-expanded="false" aria-controls="setp">鏡頭設定</button><button class="btn o" id="fsBtn">全螢幕</button></div></div>
+   <div class="setp" id="setp" hidden>
+    <div class="srow"><label for="mode">畫面版面</label><select id="mode"><option value="auto">自動（依螢幕寬度）</option><option value="focus">主畫面＋縮圖</option><option value="grid">宮格電視牆</option></select><small>版面只記在這台裝置，方便手機與大螢幕各用各的</small></div>
+    <div id="camAdmin">
+     <div class="tbl"><table class="stack"><thead><tr><th>編號</th><th>名稱</th><th>串流位址（RTSP）</th><th>AI</th><th>啟用</th><th></th></tr></thead><tbody id="camT"></tbody></table></div>
+     <div class="srow"><button class="btn" id="addCam">新增鏡頭</button><small id="camInfo"></small></div>
+    </div>
+    <p class="small" id="camViewer" hidden>鏡頭的新增、移除與串流位址只有管理員可以修改。</p>
+   </div>
+   <div id="single"><div class="cam" id="main"></div></div>
+   <div class="wall" id="wall" hidden></div>
+   <div class="aibar"><div><div class="st" id="act"></div><div id="tags"></div></div><div class="num conf" id="conf"></div></div>
+   <div class="thumbs" id="thumbs"></div>
+  </div>
+  <div class="pan">
+   <div class="ph"><h3>現場即時數量</h3><small id="metAt"></small></div>
+   <div class="kpis">
+    <div class="kpi"><div class="l">在場人員</div><div class="big num" id="kW">—</div><div class="d" id="kWd"></div></div>
+    <div class="kpi"><div class="l">安全帽配戴率</div><div class="big num" id="kH">—</div><div class="d" id="kHd"></div></div>
+    <div class="kpi"><div class="l">機具運轉 / 進場</div><div class="big num" id="kE">—</div><div class="meter"><i id="kEm"></i></div></div>
+    <div class="kpi"><div class="l">今日混凝土澆置</div><div class="big num" id="kC">—</div><div class="meter"><i id="kCm"></i></div></div>
+    <div class="kpi"><div class="l">累計進度</div><div class="big num" id="kA">—</div><div class="d" id="kAd"></div></div>
+    <div class="kpi"><div class="l">無事故天數</div><div class="big num" id="kS">—</div><div class="d" id="kSd"></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band tight">
+ <div class="wrap grid g2">
+  <div class="pan fl">
+   <div class="ph"><h3 id="sTitle">進度 S 曲線</h3><div class="legend"><span><i style="background:var(--mut)"></i>計畫</span><span><i style="background:var(--ink)"></i>實際</span><span><i style="background:var(--acc)"></i>預測</span></div></div>
+   <div class="fig" id="scurve"></div>
+  </div>
+  <div class="pan">
+   <div class="ph"><h3>潛在風險與處置措施</h3><small id="openN"></small></div>
+   <div class="risk" id="risks"></div>
+   <details class="done"><summary id="doneSum">今日已處置</summary><div class="risk" id="doneList"></div></details>
+  </div>
+ </div>
+</section>
+
+<section class="band tight">
+ <div class="wrap grid g3">
+  <div class="pan"><div class="ph"><h3>人員：依工種</h3><small>人</small></div><div class="rows" id="trades"></div></div>
+  <div class="pan"><div class="ph"><h3>機具：今日稼動率</h3><small>%</small></div><div class="rows" id="equip"></div></div>
+  <div class="pan"><div class="ph"><h3>材料：庫存可用天數</h3><small>天</small></div><div class="rows" id="mats"></div></div>
+ </div>
+</section>
+
+<section class="band tight">
+ <div class="wrap grid g2">
+  <div class="pan"><div class="ph"><h3>各鏡頭風險事件</h3><small>近 24 小時</small></div><div class="rows" id="byCam"></div></div>
+  <div class="pan"><div class="ph"><h3>AI 事件紀錄</h3><small>即時更新</small></div><ul class="log" id="log"></ul></div>
+ </div>
+</section>
+</main>
+
+<dialog id="dlg"><div class="dlgIn"><div class="ph"><h3 id="dlgT"></h3><button class="btn o" id="dlgX">關閉</button></div><div id="dlgB"></div></div></dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
