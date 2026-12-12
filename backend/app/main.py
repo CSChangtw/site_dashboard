@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, inspect, select, text, update
 from sqlalchemy.orm import Session
 
-from . import push, settings, wbs
+from . import push, settings, wbs, weather
 from .admin import router as admin_router
 from .hub import hub
 from .auth import ROLES, check_pw, current_user, edge_key, hash_pw, make_token, require, user_from_token
@@ -56,6 +56,11 @@ def migrate():
             conn.execute(text("ALTER TABLE cameras ADD COLUMN live_url VARCHAR(512) DEFAULT ''"))
         if "live_until" not in cols:
             conn.execute(text("ALTER TABLE cameras ADD COLUMN live_until TIMESTAMP NULL"))
+    site_cols = {c["name"] for c in inspect(engine).get_columns("site")}
+    with engine.begin() as conn:
+        for c in ("lat", "lon"):
+            if c not in site_cols:
+                conn.execute(text(f"ALTER TABLE site ADD COLUMN {c} FLOAT NULL"))
 
 
 def seed():
@@ -80,6 +85,7 @@ def seed():
 def seed_demo(db: Session, site: Site):
     site.name = "A 棟住宅新建工程（示範）"
     site.address = "新北市"
+    site.lat, site.lon = 25.0143, 121.4672  # 示範：新北市板橋區
     today = date.today()
     y, mo = today.year, today.month - 13  # 讓今天落在第 14 個月
     while mo <= 0:
@@ -145,16 +151,35 @@ async def offline_watch():
             log.exception("離線檢查失敗")
 
 
+async def weather_loop():
+    """依設定間隔抓取 Open-Meteo 天氣；修改座標或天氣設定時立即重抓。"""
+    await weather.wait_kick(3)
+    while True:
+        wait = 900
+        try:
+            with SessionLocal() as db:
+                cfg, site = settings.get(db, "weather"), db.get(Site, 1)
+                wait = cfg["interval_min"] * 60
+                if cfg["enabled"] and site.lat is not None and site.lon is not None:
+                    await weather.refresh(db, apply_findings)
+                    hub.poke()
+        except RuntimeError as e:
+            log.warning("天氣資料更新失敗：%s", e)
+        except Exception:  # noqa: BLE001
+            log.exception("天氣資料更新失敗")
+        await weather.wait_kick(wait)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     seed()
-    tasks = [asyncio.create_task(hub.loop()), asyncio.create_task(offline_watch())]
+    tasks = [asyncio.create_task(hub.loop()), asyncio.create_task(offline_watch()), asyncio.create_task(weather_loop())]
     yield
     for t in tasks:
         t.cancel()
 
 
-app = FastAPI(title="工地即時資訊儀表板 API", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="工地即時資訊儀表板 API", version="1.2.0", lifespan=lifespan)
 app.include_router(admin_router)
 
 
@@ -326,25 +351,57 @@ class SiteIn(BaseModel):
     last_incident: date | None = None
     wind_limit: float | None = Field(default=None, gt=0, le=40)
     max_cameras: int | None = Field(default=None, ge=1, le=64)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
 
 
 @app.get("/api/site")
 def get_site_info(_: User = Depends(current_user), site: Site = Depends(get_site)):
     return {"name": site.name, "address": site.address, "start_month": site.start_month, "months": site.months,
             "last_incident": site.last_incident.isoformat() if site.last_incident else None,
-            "wind_limit": site.wind_limit, "max_cameras": site.max_cameras}
+            "wind_limit": site.wind_limit, "max_cameras": site.max_cameras, "lat": site.lat, "lon": site.lon}
 
 
 @app.put("/api/site", dependencies=[Depends(require("admin"))])
 def update_site(body: SiteIn, db: Session = Depends(get_db)):
     site = db.get(Site, 1)
-    for k, v in body.model_dump(exclude_unset=True).items():
-        if v is None and k != "last_incident":
-            continue  # 只有「上次職災日期」可以清空
+    data = body.model_dump(exclude_unset=True)
+    if ("lat" in data) != ("lon" in data) or (data.get("lat") is None) != (data.get("lon") is None):
+        raise HTTPException(400, "緯度與經度需同時填寫或同時清除")
+    moved = "lat" in data and (data["lat"], data["lon"]) != (site.lat, site.lon)
+    for k, v in data.items():
+        if v is None and k not in ("last_incident", "lat", "lon"):
+            continue  # 只有「上次職災日期」與座標可以清空
         setattr(site, k, v)
+    if moved:
+        weather.store(db, {"current": None, "hourly": [], "fetched_at": ""}, "座標已變更，更新中")
     db.commit()
+    if moved or "wind_limit" in data:
+        weather.kick()
     hub.poke()
     return {"ok": True}
+
+
+# ---------- 天氣（Open-Meteo） ----------
+@app.post("/api/weather/refresh", dependencies=[Depends(require("admin"))])
+async def weather_refresh(db: Session = Depends(get_db)):
+    try:
+        await weather.refresh(db, apply_findings)
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+    hub.poke()
+    return weather.for_dashboard(db, db.get(Site, 1))
+
+
+@app.get("/api/geocode", dependencies=[Depends(require("admin"))])
+async def geocode(q: str):
+    q = q.strip()
+    if not 1 <= len(q) <= 80:
+        raise HTTPException(400, "請輸入地名")
+    try:
+        return await weather.geocode(q)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"地名查詢失敗（{type(e).__name__}），請改填經緯度或使用手機定位")
 
 
 # ---------- 鏡頭 ----------
@@ -646,6 +703,21 @@ def put_progress(rows: list[ProgressIn], db: Session = Depends(get_db)):
     return {"ok": True, "count": len(rows)}
 
 
+def weather_line(db: Session, site: Site, day: date, snaps, w: dict) -> str:
+    parts = []
+    winds = [s.data["weather"]["wind"] for s in snaps if isinstance((s.data.get("weather") or {}).get("wind"), (int, float))]
+    if w.get("desc") or w.get("temp") is not None:
+        parts.append(f"{w.get('desc') or ''} 氣溫 {w.get('temp', '—')}°C".strip())
+    if winds:
+        parts.append(f"現場風速計最大陣風 {max(winds):g} m/s")
+    mt = weather.for_dashboard(db, site) if day == date.today() else None
+    cur = (mt or {}).get("current")
+    if cur:
+        parts.append(f"Open-Meteo {cur['time'][11:16]} 觀測：{cur['desc']}，{cur['temp']}°C，濕度 {cur['humidity']}%，"
+                     f"陣風 {cur['gust']} m/s，時雨量 {cur['rain']} mm")
+    return "；".join(parts) or "—"
+
+
 @app.get("/api/reports/daily")
 def daily_report(day: date | None = None, _: User = Depends(current_user), db: Session = Depends(get_db),
                  site: Site = Depends(get_site)):
@@ -669,7 +741,7 @@ def daily_report(day: date | None = None, _: User = Depends(current_user), db: S
     lines = [
         f"{site.name} 施工日誌（{day:%Y/%m/%d}）",
         "",
-        f"一、天氣：{w.get('desc', '—')}，氣溫 {w.get('temp', '—')}°C，最大陣風 {w.get('wind', '—')} m/s",
+        "一、天氣：" + weather_line(db, site, day, snaps, w),
         f"二、出工：門禁尖峰 {gate_peak if gate_peak is not None else '—'} 人；影像各鏡頭尖峰合計 {sum(p for _, p in peaks)} 人",
     ]
     trades = last.get("trades") or {}

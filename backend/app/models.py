@@ -31,6 +31,8 @@ class Site(Base):
     last_incident: Mapped[date | None] = mapped_column(Date, nullable=True)
     wind_limit: Mapped[float] = mapped_column(Float, default=10.0)  # 塔吊停機風速 m/s
     max_cameras: Mapped[int] = mapped_column(Integer, default=16)
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)  # 工地座標（天氣資料用）
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class Camera(Base):

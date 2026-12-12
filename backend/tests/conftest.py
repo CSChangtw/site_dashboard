@@ -5,7 +5,8 @@ from pathlib import Path
 
 _tmp = tempfile.mkdtemp()
 os.environ.update(DATA_DIR=_tmp, EDGE_API_KEY="edge-test", SECRET_KEY="test-secret",
-                  ADMIN_PASSWORD="admin-pass-1", SEED_DEMO="1")
+                  ADMIN_PASSWORD="admin-pass-1", SEED_DEMO="1",
+                  WEATHER_ENABLED="0")  # 測試不連外；天氣測試以假資料模擬 Open-Meteo
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest  # noqa: E402

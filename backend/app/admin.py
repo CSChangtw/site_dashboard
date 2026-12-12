@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import push, settings, wbs
+from . import push, settings, wbs, weather
 from .auth import EDGE_API_KEY, current_user, edge_key, require, user_from_token
 from .db import DATA_DIR, get_db
 from .hub import hub
@@ -42,6 +42,7 @@ def all_settings(db: Session = Depends(get_db)):
         "ai": settings.get(db, "ai"),
         "notify": settings.public("notify", settings.get(db, "notify")),
         "live": settings.get(db, "live"),
+        "weather": settings.public("weather", settings.get(db, "weather")),
         "line_targets": [{"id": t.id, "kind": t.kind, "name": t.name, "target_id": t.target_id, "selected": t.selected,
                           "last_seen": t.last_seen.isoformat()} for t in db.scalars(select(LineTarget).order_by(LineTarget.id)).all()],
         "push_devices": db.scalar(select(func.count()).select_from(PushSub)),
@@ -58,8 +59,10 @@ def put_settings(section: str, body: dict, db: Session = Depends(get_db)):
         data = settings.put(db, section, body)
     except (ValueError, TypeError) as e:
         raise HTTPException(400, str(e))
-    db.add(Event(level="info", message=f"管理者更新設定：{ {'general': '一般', 'ai': 'AI 模型', 'notify': '推播', 'live': '即時影片'}.get(section, section)}"))
+    db.add(Event(level="info", message=f"管理者更新設定：{ {'general': '一般', 'ai': 'AI 模型', 'notify': '推播', 'live': '即時影片', 'weather': '天氣'}.get(section, section)}"))
     db.commit()
+    if section == "weather":
+        weather.kick()
     hub.poke()
     return settings.public(section, data)
 

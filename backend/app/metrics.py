@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import weather
 from .models import Camera, Detection, Event, MetricSnapshot, ProgressPoint, Risk, Site
 
 STALE_SECONDS = int(os.getenv("CAMERA_STALE_SECONDS", "30"))
@@ -170,6 +171,7 @@ def dashboard(db: Session, site: Site, interval: float = 2) -> dict:
         "now": ts_now.isoformat(),
         "site": {"name": site.name, "address": site.address, "months": site.months, "start_month": site.start_month,
                  "wind_limit": site.wind_limit, "max_cameras": site.max_cameras,
+                 "located": site.lat is not None,
                  "safe_days": (date.today() - site.last_incident).days if site.last_incident else None},
         "cameras": cstat,
         "people": {"camera": persons, "gate": m.get("workers_gate"), "no_helmet": no_helmet,
@@ -179,7 +181,8 @@ def dashboard(db: Session, site: Site, interval: float = 2) -> dict:
         "equipment_running": sum(1 for e in equipment if e.get("status") == "running"),
         "materials": materials,
         "concrete": m.get("concrete"),
-        "weather": m.get("weather"),
+        "weather": m.get("weather"),  # 現場感測器（風速計等）
+        "meteo": weather.for_dashboard(db, site),  # Open-Meteo 即時觀測與逐時預報
         "metrics_at": snap.ts.isoformat() if snap else None,
         "progress": progress(db, site),
         "risks": [risk_dict(r, cam_map) for r in open_risks],

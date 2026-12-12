@@ -112,6 +112,43 @@ async function start() {
   connect();
 }
 
+/* ---------- 天氣（現場風速計 + Open-Meteo） ---------- */
+const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+const dirName = d => d == null ? '' : DIRS[Math.round(d / 45) % 8] + '風';
+function wxHead() {
+  const s = D.weather || {}, c = D.meteo?.current;
+  const parts = [];
+  const ds = s.desc || c?.desc, tp = s.temp ?? c?.temp;
+  if (ds || tp != null) parts.push(`${ds || ''} ${tp != null ? fmt(tp) + '°C' : ''}`.trim());
+  if (s.wind != null) parts.push(`現場陣風 ${fmt(s.wind)} m/s`);
+  else if (c?.gust != null) parts.push(`陣風 ${fmt(c.gust)} m/s（預估）`);
+  return parts.join('　') || '—';
+}
+function wxPanel() {
+  const m = D.meteo, lim = D.site.wind_limit, s = D.weather || {};
+  $('wxBand').hidden = !m && !D.site.located && !can('admin');
+  if (!m) {
+    $('wxAt').textContent = '';
+    $('wx').innerHTML = `<p class="note">${D.site.located ? '天氣資料已停用（系統設定 › 工地資料 › 天氣）。' : '尚未設定工地座標：請管理員到「系統設定 › 工地資料」查詢地名或使用手機定位，即可顯示 Open-Meteo 即時天氣與預報。'}</p>`;
+    return;
+  }
+  const c = m.current;
+  $('wxAt').textContent = m.fetched_at ? `Open-Meteo · ${c?.time ? c.time.slice(11, 16) + ' 觀測' : ''} · ${hm(m.fetched_at)} 更新` : '';
+  if (!c) { $('wx').innerHTML = `<p class="note">${esc(m.error || '更新中…')}</p>`; return; }
+  const sensor = s.wind != null ? `<dt>現場風速計</dt><dd class="${s.wind >= lim ? 'dn' : ''}">${fmt(s.wind)} m/s</dd>` : '';
+  const now = `<div class="wxNow"><div class="big num">${fmt(c.temp)}<small>°C</small></div><div class="ds">${esc(c.desc)}</div><dl>
+    <dt>體感</dt><dd>${fmt(c.feels)}°C</dd><dt>濕度</dt><dd>${fmt(c.humidity, 0)}%</dd>
+    <dt>風</dt><dd>${dirName(c.dir)} ${fmt(c.wind)} m/s</dd>
+    <dt>陣風</dt><dd class="${c.gust >= lim ? 'dn' : ''}">${fmt(c.gust)} m/s（10 m 高預估）</dd>${sensor}
+    <dt>時雨量</dt><dd>${fmt(c.rain)} mm</dd></dl></div>`;
+  const hrs = m.hourly.map(h => `<div class="${h.rain >= 1 ? 'rain' : ''}"><div class="t">${h.time.slice(11, 13)} 時</div><div>${esc(h.desc)}</div>
+    <div class="tp">${fmt(h.temp, 0)}°</div><div class="pp">降雨 ${fmt(h.pop, 0)}%</div>${h.rain ? `<div>${fmt(h.rain)} mm</div>` : ''}
+    <div class="${h.gust >= lim ? 'over' : ''}">陣風 ${fmt(h.gust, 0)}</div><div class="bar" style="width:${Math.min(100, (h.pop || 0))}%"></div></div>`).join('');
+  const warn = [m.stale ? '<b>天氣資料已逾時未更新</b>' + (m.error ? `（${esc(m.error)}）` : '') : '',
+    `陣風紅字＝達塔吊停機值 ${fmt(lim)} m/s。Open-Meteo 為地面 10 公尺高的模式預估值，塔吊是否停機以現場風速計為準。`].filter(Boolean).join('　');
+  $('wx').innerHTML = now + `<div class="wxH" role="list" aria-label="未來 12 小時預報">${hrs}</div><p class="note">${warn}</p>`;
+}
+
 /* ---------- 畫面 ---------- */
 function render() {
   const pg = D.progress || {}, open = D.risks, hi = open.filter(r => r.level === 'h').length;
@@ -121,8 +158,8 @@ function render() {
   document.title = (hi ? `(${hi}) ` : '') + '工地即時資訊儀表板';
   $('siteName').textContent = D.site.name + (D.site.address ? '（' + D.site.address + '）' : '');
   $('siteMonth').textContent = pg.elapsed != null ? `第 ${Math.floor(pg.elapsed) + 1} / ${D.site.months} 月` : `共 ${D.site.months} 月`;
-  const w = D.weather;
-  $('weather').textContent = w ? `${w.desc || ''} ${fmt(w.temp)}°C　陣風 ${fmt(w.wind)} m/s` : '—';
+  $('weather').textContent = wxHead();
+  wxPanel();
   $('metAt').textContent = D.metrics_at ? '門禁 / IoT 更新 ' + hm(D.metrics_at) : '尚未收到門禁 / IoT 數據';
   kpis(pg); layout(); updateCams(); drawS(); risks(); lists(); wbsPanel();
   $('liveBtn').hidden = !D.live_enabled || !D.cameras.length;

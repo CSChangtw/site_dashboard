@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 # ffmpeg：即時影片推流
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /edge
 ENV PYTHONUNBUFFERED=1
 ARG WITH_AI=0

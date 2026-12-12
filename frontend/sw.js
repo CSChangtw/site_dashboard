@@ -1,5 +1,5 @@
 // 背景服務：快取頁面外殼（加入主畫面後快速開啟）＋接收推播通知（關閉網頁、鎖定螢幕也收得到）。
-const CACHE = 'site-dash-v4';
+const CACHE = 'site-dash-v5';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'settings.js', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

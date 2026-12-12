@@ -153,5 +153,5 @@ class DemoMetrics:
                 {"name": "防水材", "stock": 40, "unit": "桶", "daily_use": 20},
             ],
             "concrete": {"done": round(self.concrete), "plan": 180},
-            "weather": {"wind": round(self.wind, 1), "temp": 24, "desc": "多雲"},
+            "weather": {"wind": round(self.wind, 1)},  # 示範：只有塔吊風速計；氣溫與天氣由 Open-Meteo 提供
         }

@@ -24,6 +24,13 @@ DEFAULTS: dict[str, dict] = {
         "class_map": {},  # 模型類別名稱 → 系統類別
         "model_name": "", "model_sha": "", "model_size": 0, "model_uploaded_at": "",
     },
+    "weather": {
+        "enabled": os.getenv("WEATHER_ENABLED", "1") != "0",  # Open-Meteo 天氣資料
+        "interval_min": int(os.getenv("WEATHER_INTERVAL_MIN", "15")),  # 更新間隔（分鐘）；Open-Meteo 觀測約 15 分鐘更新一次
+        "alerts": True,  # 依預報開強風、豪雨風險
+        "rain_alert_mm": 10.0,  # 時雨量警戒值 mm/h
+        "api_key": os.getenv("OPEN_METEO_API_KEY", ""),  # 商業方案金鑰；空白＝免費版（限非商業使用）
+    },
     "notify": {
         "levels": _env_list("NOTIFY_LEVELS") or ["h"],
         "push_enabled": True,
@@ -44,12 +51,14 @@ DEFAULTS: dict[str, dict] = {
         "max_streams": 4,  # 同時即時觀看路數上限（控制工地上傳頻寬）
     },
 }
-SECRETS = {"notify": ("line_token", "line_secret")}
+SECRETS = {"notify": ("line_token", "line_secret"), "weather": ("api_key",)}
 TYPES = {"general": {}, "ai": {"conf": float, "interval": float, "max_width": int},
-         "notify": {}, "live": {"bitrate": int, "max_streams": int}}
+         "notify": {}, "live": {"bitrate": int, "max_streams": int},
+         "weather": {"interval_min": int, "rain_alert_mm": float}}
 READONLY = {"ai": ("model_name", "model_sha", "model_size", "model_uploaded_at")}
 LIMITS = {("ai", "conf"): (0.05, 0.95), ("ai", "interval"): (0.5, 60), ("ai", "max_width"): (320, 3840),
-          ("live", "bitrate"): (200, 8000), ("live", "max_streams"): (1, 64)}
+          ("live", "bitrate"): (200, 8000), ("live", "max_streams"): (1, 64),
+          ("weather", "interval_min"): (5, 120), ("weather", "rain_alert_mm"): (1, 200)}
 
 
 def get(db: Session, section: str) -> dict:

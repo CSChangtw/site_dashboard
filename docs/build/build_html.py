@@ -22,7 +22,7 @@ TERMS = [
     "PostgreSQL", "MediaMTX", "Caddy", "Let's Encrypt", "WebRTC", "WHEP", "RTSP", "ONVIF",
     "H.264", "H.265", "PoE", "VLAN", "WDR", "NTP", "VPN", "WireGuard", "Tailscale", "HTTPS",
     "Modbus RTU", "RS-485", "UPS", "NVR", "CBR", "PWA", "systemd", "crontab", "ffprobe", "ffmpeg",
-    "Earned Schedule", "SPI(t)", "S 曲線",
+    "Earned Schedule", "SPI(t)", "S 曲線", "Open-Meteo",
     "邊緣 AI 主機", "主碼流", "子碼流", "智慧編碼", "信心門檻", "推論間隔", "類別對應", "作業半徑",
     "作業人時", "起算量", "每人時完成量", "進度時間差", "權重", "禁區", "閘道程式",
 ]

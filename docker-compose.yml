@@ -20,6 +20,7 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://site:${DB_PASSWORD}@db:5432/site
+      TZ: ${TZ:-Asia/Taipei}  # 工地時區：事件時間、施工日誌的「當日」以此為準
     volumes: [serverdata:/data]
     # 預設只開放本機（由 Caddy 提供 HTTPS）。Docker 開放的埠不受主機防火牆（ufw）限制，
     # 區域網路內直接以 http://主機:8000 使用時，才在 .env 設定 SERVER_BIND=0.0.0.0
@@ -47,6 +48,7 @@ services:
       SERVER_URL: http://server:8000
       EDGE_API_KEY: ${EDGE_API_KEY}
       DEMO: "1"
+      TZ: ${TZ:-Asia/Taipei}
       MODEL_DIR: /tmp/models
     depends_on: [server]
 

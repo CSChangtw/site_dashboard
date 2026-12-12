@@ -32,7 +32,7 @@ const body = html => { $('tabBody').innerHTML = html; };
 /* ---------- 工地資料 ---------- */
 async function site() {
   const s = await api('/api/site');
-  const g = S.general;
+  const g = S.general, w = S.weather;
   body(`<div class="box"><h4>工地基本資料</h4><div class="fgrid">
    <div><label for="sName">工程名稱</label><input id="sName" value="${esc(s.name)}"></div>
    <div><label for="sAddr">地址</label><input id="sAddr" value="${esc(s.address)}"></div>
@@ -42,6 +42,23 @@ async function site() {
    <div><label for="sWind">塔吊停機風速（m/s）</label><input id="sWind" type="number" step="0.5" min="1" max="40" value="${s.wind_limit}"></div>
    <div><label for="sMax">監視器上限（路）</label><input id="sMax" type="number" min="1" max="64" value="${s.max_cameras}"></div>
    </div><div class="bar2"><button class="btn" id="sSave">儲存</button></div></div>
+   <div class="box"><h4>工地座標與天氣（Open-Meteo）</h4>
+   <label for="wQ" style="font-weight:700">查詢地名或定位</label>
+   <div class="srow" style="margin:4px 0 8px"><input id="wQ" style="flex:1 1 14em;max-width:26em" placeholder="例如：新北市板橋區、台中市西屯區"><button class="btn o" id="wFind">查詢</button><button class="btn o" id="wGps">使用這台裝置目前位置</button></div>
+   <div id="wHits" class="srow" style="flex-wrap:wrap"></div>
+   <div class="fgrid">
+    <div><label for="wLat">緯度</label><input id="wLat" type="number" step="0.0001" min="-90" max="90" value="${s.lat ?? ''}" placeholder="25.0143"></div>
+    <div><label for="wLon">經度</label><input id="wLon" type="number" step="0.0001" min="-180" max="180" value="${s.lon ?? ''}" placeholder="121.4672"></div>
+    <div><label for="wInt">更新間隔（分鐘）</label><input id="wInt" type="number" min="5" max="120" value="${w.interval_min}"></div>
+    <div><label for="wRain">豪雨警戒（時雨量 mm）</label><input id="wRain" type="number" step="1" min="1" max="200" value="${w.rain_alert_mm}"></div>
+    <div><label for="wKey">Open-Meteo 商業方案金鑰（選填）</label><input id="wKey" type="password" autocomplete="off" placeholder="${w.api_key_set ? '已設定（留空表示不修改）' : '空白＝免費版（限非商業使用）'}"></div>
+   </div>
+   <p class="hint"><a id="wMap" target="_blank" rel="noopener">在地圖上確認位置 ↗</a></p>
+   <div class="srow"><label class="chk"><input type="checkbox" id="wOn" ${w.enabled ? 'checked' : ''}>啟用天氣資料</label>
+    <label class="chk"><input type="checkbox" id="wAl" ${w.alerts ? 'checked' : ''}>依預報開強風、豪雨風險</label>
+    ${w.api_key_set ? '<label class="chk"><input type="checkbox" id="wKeyClr">清除金鑰</label>' : ''}</div>
+   <div class="bar2"><button class="btn" id="wSave">儲存</button><button class="btn o" id="wNow">立即更新</button></div>
+   <p class="hint" id="wMsg">座標可在工地現場用手機按「使用這台裝置目前位置」取得（需 HTTPS），或在 Google 地圖對工地按右鍵複製經緯度。強風判斷使用上方的「塔吊停機風速」；未來 3 小時預報陣風或時雨量達標時各開一筆中風險，條件解除後自動結案。</p></div>
    <div class="box"><h4>網址與聯絡資訊</h4><div class="fgrid">
    <div><label for="gUrl">對外網址（HTTPS）</label><input id="gUrl" placeholder="https://dashboard.example.com" value="${esc(g.public_url)}"></div>
    <div><label for="gMail">管理者聯絡信箱</label><input id="gMail" type="email" placeholder="admin@example.com" value="${esc(g.contact_email)}"></div>
@@ -54,6 +71,46 @@ async function site() {
         last_incident: val('sInc') || null, wind_limit: num('sWind'), max_cameras: +val('sMax') }) });
       ok('工地資料已更新'); SD.load();
     } catch (e) { fail(e); }
+  });
+  const wMsg = t => { $('wMsg').textContent = t; };
+  const mapLink = () => { const la = $('wLat').value, lo = $('wLon').value; const a = $('wMap'); a.hidden = la === '' || lo === ''; a.href = `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=16/${la}/${lo}`; };
+  const setLL = (la, lo) => { $('wLat').value = (+la).toFixed(4); $('wLon').value = (+lo).toFixed(4); mapLink(); };
+  $('wLat').addEventListener('input', mapLink); $('wLon').addEventListener('input', mapLink); mapLink();
+  $('wFind').addEventListener('click', async () => {
+    const q = val('wQ'); if (!q) return;
+    $('wHits').textContent = '查詢中…';
+    try {
+      const r = await api('/api/geocode?q=' + encodeURIComponent(q));
+      const cty = (q.replace(/臺/g, '台').match(/^(.{2,3}?[市縣])./) || [])[1];
+      const miss = cty && r.length && !r.some(x => x.area.replace(/臺/g, '台').includes(cty));
+      $('wHits').innerHTML = (miss ? `<span class="hint" style="width:100%">查無「${esc(cty)}」的結果，以下是其他地區的同名地點，請確認或改用手機定位、手動填經緯度。</span>` : '') + (r.length ? r.map((x, i) => `<button class="btn o" data-i="${i}">${esc(x.name)}<small>（${esc(x.area)}）</small></button>`).join('') : '查無結果（地名資料不完整），請改用手機定位，或在 Google 地圖對工地按右鍵複製經緯度後填入。');
+      $('wHits').querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { const x = r[b.dataset.i]; setLL(x.lat, x.lon); wMsg(`已帶入「${x.name}」座標，按「儲存」生效。`); }));
+    } catch (e) { $('wHits').textContent = e.message; }
+  });
+  $('wQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('wFind').click(); } });
+  $('wGps').addEventListener('click', () => {
+    if (!navigator.geolocation) return wMsg('這個瀏覽器不支援定位。');
+    if (!window.isSecureContext) return wMsg('定位需要 HTTPS 網址，請改用查詢地名或手動填經緯度。');
+    wMsg('定位中…');
+    navigator.geolocation.getCurrentPosition(p => { setLL(p.coords.latitude, p.coords.longitude); wMsg(`已取得目前位置（誤差約 ${Math.round(p.coords.accuracy)} 公尺），按「儲存」生效。`); },
+      e => wMsg('無法取得位置：' + (e.code === 1 ? '定位權限被拒絕' : e.message)), { enableHighAccuracy: true, timeout: 15000 });
+  });
+  $('wSave').addEventListener('click', async () => {
+    try {
+      const la = $('wLat').value, lo = $('wLon').value;
+      if ((la === '') !== (lo === '')) throw new Error('緯度與經度需同時填寫');
+      await api('/api/site', { method: 'PUT', body: JSON.stringify({ lat: la === '' ? null : +la, lon: lo === '' ? null : +lo }) });
+      const p = { enabled: chk('wOn'), alerts: chk('wAl'), interval_min: +val('wInt'), rain_alert_mm: num('wRain') };
+      if (val('wKey')) p.api_key = val('wKey');
+      else if ($('wKeyClr')?.checked) p.api_key = '';
+      await api('/api/settings/weather', { method: 'PUT', body: JSON.stringify(p) });
+      S = await api('/api/settings'); ok('天氣設定已更新，數秒內取得最新天氣'); setTimeout(() => SD.load(), 4000);
+    } catch (e) { fail(e); }
+  });
+  $('wNow').addEventListener('click', async () => {
+    wMsg('更新中…');
+    try { const r = await api('/api/weather/refresh', { method: 'POST' }); wMsg(`更新成功：${r.current.desc} ${r.current.temp}°C，陣風 ${r.current.gust} m/s。`); SD.load(); }
+    catch (e) { wMsg('更新失敗：' + e.message); }
   });
   $('gSave').addEventListener('click', async () => {
     try { await api('/api/settings/general', { method: 'PUT', body: JSON.stringify({ public_url: val('gUrl'), contact_email: val('gMail') }) }); ok('網址設定已更新'); S = await api('/api/settings'); }
