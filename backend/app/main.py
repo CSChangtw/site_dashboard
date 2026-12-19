@@ -33,6 +33,7 @@ log = logging.getLogger("app")
 SNAP_DIR = DATA_DIR / "snapshots"
 SNAP_DIR.mkdir(parents=True, exist_ok=True)
 FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", Path(__file__).resolve().parents[2] / "frontend"))
+MANUAL_DIR = Path(os.getenv("MANUAL_DIR", Path(__file__).resolve().parents[2] / "docs"))  # 說明書與示範版（PWA）
 RISK_MERGE_MINUTES = int(os.getenv("RISK_MERGE_MINUTES", "10"))
 OFFLINE_AFTER = int(os.getenv("CAMERA_OFFLINE_SECONDS", "120"))
 LEVEL_RANK = {"l": 0, "m": 1, "h": 2}
@@ -790,5 +791,7 @@ async def ws(websocket: WebSocket, token: str = ""):
         hub.clients.discard(websocket)
 
 
+if MANUAL_DIR.exists():
+    app.mount("/manual", StaticFiles(directory=MANUAL_DIR, html=True), name="manual")
 if FRONTEND_DIR.exists():
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

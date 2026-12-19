@@ -2,12 +2,18 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffc61a">
+<meta name="description" content="工地監視器 AI 判識、人員機具材料、進度與風險即時儀表板">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="工地儀表板">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>工地即時資訊儀表板</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -23,6 +29,7 @@
 </div>
 
 <div id="toasts" class="toasts" aria-live="assertive"></div>
+<div id="pwaBar" class="pwaBar" role="status" hidden><span id="pwaMsg"></span><button class="btn" id="pwaAct" hidden></button><button class="btn o" id="pwaX" aria-label="關閉">✕</button></div>
 
 <header class="band board">
  <div class="wrap bhead">
@@ -30,7 +37,7 @@
    <h1 id="finding">載入中…</h1>
    <div class="meta"><span><b>工地</b> <span id="siteName">—</span></span><span><b>工期</b> <span id="siteMonth">—</span></span><span><b>天氣</b> <span id="weather">—</span></span></div>
    <div class="meta small"><span id="conn" class="conn">連線中</span><span id="who"></span>
-    <span class="links"><button class="lnk" id="reportBtn">施工日誌</button><button class="lnk" id="settingsBtn" hidden>系統設定</button><button class="lnk" id="notifBtn">我的通知</button><button class="lnk" id="logoutBtn">登出</button></span></div>
+    <span class="links"><button class="lnk" id="reportBtn">施工日誌</button><button class="lnk" id="settingsBtn" hidden>系統設定</button><button class="lnk" id="notifBtn">我的通知</button><button class="lnk" id="installBtn" hidden>安裝 App</button><a class="lnk" id="manualLnk" href="/manual/安裝操作說明書.html" target="_blank" rel="noopener">說明書</a><button class="lnk" id="logoutBtn">登出</button></span></div>
   </div>
   <div class="clock"><div class="big num" id="clk">--:--:--</div><div id="dt"></div></div>
  </div>

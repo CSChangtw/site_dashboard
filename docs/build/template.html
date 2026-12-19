@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d2330">
+<meta name="description" content="工地即時資訊儀表板 安裝操作說明書：硬體規格、安裝、設定、操作與維護">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="儀表板說明書">
+<link rel="manifest" href="manual.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>$title$ $subtitle$</title>
 <style>
 $css_inline$
@@ -15,6 +21,7 @@ $css_inline$
     <h1 class="title">$title$</h1>
     <p class="subtitle">$subtitle$</p>
     <p class="legend"><b class="term">寶藍色粗體</b>＝專有名詞　<b class="warn">橙紅色粗體</b>＝重點與注意事項</p>
+    <p class="pwa"><a class="pbtn" href="demo/index.html">開啟示範版儀表板</a><button class="pbtn" id="instBtn" type="button" hidden>加入主畫面（離線閱讀）</button><span id="offMsg"></span></p>
   </div>
 </header>
 <div class="wrap">
@@ -80,6 +87,20 @@ $body$
     zoom.hidden = false; zoom.scrollTo(0, 0); body.classList.add('zooming');
   }));
   zoom.addEventListener('click', closeZoom);
+  // PWA：離線閱讀與加入主畫面（以檔案方式直接開啟時不啟用）
+  const inst = q('#instBtn'), off = q('#offMsg');
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let deferred = null;
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('manual-sw.js').then(() => navigator.serviceWorker.ready).then(() => { off.textContent = '✓ 已可離線閱讀'; }).catch(() => {});
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; inst.hidden = standalone; });
+    if (ios && !standalone) inst.hidden = false;
+    inst.addEventListener('click', async () => {
+      if (deferred) { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; inst.hidden = true; return; }
+      alert('iPhone / iPad：請用 Safari 開啟本頁，點下方「分享」按鈕，選「加入主畫面」。');
+    });
+  }
 })();
 </script>
 </body>

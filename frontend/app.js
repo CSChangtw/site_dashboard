@@ -21,8 +21,10 @@ const hm = iso => { const d = new Date(iso); return d.toLocaleTimeString('zh-TW'
 const fmt = (v, d = 1) => v == null ? '—' : (+v).toFixed(d).replace(/\.0$/, '');
 const nf = v => v == null ? '—' : (+v).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 
+let cachedAt = '';  // 儀表板資料來自離線快取時，記錄當時取得的時間
 async function api(path, opt = {}) {
   const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', ...(opt.headers || {}), Authorization: 'Bearer ' + token } });
+  if (path === '/api/dashboard') cachedAt = r.headers.get('X-SD-Cached') || '';  // 只有 Service Worker 的離線備份帶這個標頭
   if (r.status === 401) { showLogin(); throw new Error('請重新登入'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : (j.detail ? '輸入資料有誤' : 'HTTP ' + r.status));
@@ -64,6 +66,7 @@ $('logoutBtn').addEventListener('click', async () => {
     if (s) { await api('/api/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: s.endpoint }) }).catch(() => {}); await s.unsubscribe(); }
   } catch (e) { /* 無推播或離線時照常登出 */ }
   pushOn = false; LS.set('sd_push_user', 0);
+  navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_DATA' });  // 清除離線用的儀表板資料
   showLogin();
 });
 
@@ -71,7 +74,7 @@ $('logoutBtn').addEventListener('click', async () => {
 async function load() {
   if (loading) { pending = true; return; }
   loading = true;
-  try { D = await api('/api/dashboard'); render(); }
+  try { D = await api('/api/dashboard'); render(); PWA.offline(cachedAt); }
   catch (e) { if (e.message !== '請重新登入') console.error(e); }
   finally { loading = false; if (pending) { pending = false; setTimeout(load, 300); } }
 }
@@ -107,9 +110,10 @@ async function start() {
   }).catch(() => {});
   $('settingsBtn').hidden = !can('admin');
   $('camAdmin').hidden = !can('admin'); $('camViewer').hidden = can('admin');
-  if (can('admin')) loadCams();
+  if (can('admin')) loadCams().catch(() => {});  // 離線時略過
   await load();
   connect();
+  PWA.shortcut();
 }
 
 /* ---------- 天氣（現場風速計 + Open-Meteo） ---------- */
@@ -258,7 +262,7 @@ function updateCams() {
     if (al) al.hidden = !D.risks.some(r => r.camera_id === c.id && r.level === 'h');
     if (c.last_seen && el.dataset.seen !== c.last_seen) { // 畫面有更新才重新下載，節省手機流量
       el.dataset.seen = c.last_seen;
-      const img = el.querySelector('img'), src = `/api/cameras/${c.id}/snapshot?token=${encodeURIComponent(token)}&t=${encodeURIComponent(c.last_seen)}`;
+      const img = el.querySelector('img'), src = window.SD_DEMO ? SD_DEMO.snap(c) : `/api/cameras/${c.id}/snapshot?token=${encodeURIComponent(token)}&t=${encodeURIComponent(c.last_seen)}`;
       const pre = new Image(); pre.onload = () => { img.src = src; }; pre.src = src;
     }
   }
@@ -547,6 +551,66 @@ function tick() {
   $('dt').textContent = d.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 }
 tick(); setInterval(tick, 1000);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ---------- PWA：安裝、離線、更新 ---------- */
+const PWA = (() => {
+  const bar = $('pwaBar'), msg = $('pwaMsg'), act = $('pwaAct');
+  let deferred = null, barKind = '', dismissed = {};
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function show(kind, text, btn, onClick, off) {
+    if (dismissed[kind]) return;
+    barKind = kind; msg.textContent = text; bar.hidden = false; bar.classList.toggle('isOff', !!off);
+    act.hidden = !btn; act.textContent = btn || ''; act.onclick = onClick || null;
+  }
+  function hide(kind) { if (!kind || barKind === kind) { bar.hidden = true; barKind = ''; } }
+  $('pwaX').addEventListener('click', () => { dismissed[barKind] = true; hide(); });
+
+  // 安裝：Android / 桌機 Chrome、Edge 用系統安裝視窗；iPhone 說明「加入主畫面」
+  function installUI() {
+    const can = !standalone() && (deferred || isIOS);
+    $('installBtn').hidden = !can;
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; installUI(); });
+  addEventListener('appinstalled', () => { deferred = null; installUI(); toast('已安裝', '可從主畫面或桌面圖示開啟工地儀表板', 'ok'); });
+  $('installBtn').addEventListener('click', async () => {
+    if (deferred) { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; installUI(); return; }
+    openDlg('安裝到 iPhone / iPad 主畫面', `<ol class="steps"><li>請用 <b>Safari</b> 開啟本網址（其他瀏覽器無法加入主畫面）</li><li>點下方工具列的「分享」按鈕 <span aria-hidden="true">⬆︎</span></li><li>選「加入主畫面」，再點「新增」</li><li>之後從主畫面的「工地儀表板」圖示開啟，即可全螢幕使用並接收推播通知（iOS 16.4 以上）</li></ol>`);
+  });
+
+  // 離線：顯示最後一次取得資料的時間；恢復連線自動重新整理
+  function offline(at) {
+    if (at) show('off', `目前離線，顯示 ${new Date(at).toLocaleString('zh-TW', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 的資料`, '重試', () => load(), true);
+    else hide('off');
+  }
+  addEventListener('offline', () => { dismissed.off = false; show('off', '網路已中斷，恢復連線後會自動更新', '', null, true); });
+  addEventListener('online', () => { hide('off'); load(); if (!ws && token) connect(); });
+
+  // 版本更新：新版準備好時詢問
+  function watch(reg) {
+    const ask = w => show('upd', '有新版本可以使用', '立即更新', () => { act.disabled = true; w.postMessage({ type: 'SKIP_WAITING' }); });
+    if (reg.waiting && navigator.serviceWorker.controller) ask(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ask(w); });
+    });
+    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);  // 長時間開著的電視牆每小時檢查一次
+  }
+  function init() {
+    installUI();
+    if (!('serviceWorker' in navigator)) return;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading && barKind === 'upd') { reloading = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js').then(watch).catch(() => {});
+  }
+  // 主畫面捷徑：?open=report / ?open=notify
+  function shortcut() {
+    const p = new URLSearchParams(location.search), o = p.get('open');
+    if (!o) return;
+    history.replaceState(null, '', location.pathname);
+    if (o === 'report') report();
+    if (o === 'notify') myNotify().catch(() => {});
+  }
+  return { init, offline, shortcut, standalone };
+})();
+PWA.init();
 if (token) start(); else showLogin();
 }

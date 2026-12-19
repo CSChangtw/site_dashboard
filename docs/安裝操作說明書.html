@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d2330">
-<title>工地即時資訊儀表板 安裝操作說明書 版本 1.1</title>
+<meta name="description" content="工地即時資訊儀表板 安裝操作說明書：硬體規格、安裝、設定、操作與維護">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="儀表板說明書">
+<link rel="manifest" href="manual.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>工地即時資訊儀表板 安裝操作說明書 版本 1.2</title>
 <style>
 :root{--ink:#1d2330;--mut:#5b6475;--line:#d9dee7;--bg:#fff;--soft:#f5f7fa;--yel:#e0a100;--term:#1747c8;--warn:#e0481b;--warnbg:#fff3ee;--code:#0f1724;--side:280px}
 *{box-sizing:border-box}
@@ -117,14 +123,22 @@ figcaption{margin-top:8px;font-size:14px;color:var(--mut)}
   figure img{box-shadow:none}
   a{color:inherit;text-decoration:none}
 }
+
+/* PWA 按鈕 */
+.hero .pwa{margin:16px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+.pbtn{display:inline-flex;align-items:center;min-height:38px;padding:6px 14px;border-radius:999px;border:1px solid #ffffff66;background:transparent;color:#fff;font:600 14px/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.pbtn:hover{background:#ffffff1a}
+#offMsg{color:#9fe3b5}
+@media print{.hero .pwa{display:none}}
 </style>
 </head>
 <body>
 <header id="top" class="hero">
   <div class="hero-in">
     <h1 class="title">工地即時資訊儀表板 安裝操作說明書</h1>
-    <p class="subtitle">版本 1.1</p>
+    <p class="subtitle">版本 1.2</p>
     <p class="legend"><b class="term">寶藍色粗體</b>＝專有名詞　<b class="warn">橙紅色粗體</b>＝重點與注意事項</p>
+    <p class="pwa"><a class="pbtn" href="demo/index.html">開啟示範版儀表板</a><button class="pbtn" id="instBtn" type="button" hidden>加入主畫面（離線閱讀）</button><span id="offMsg"></span></p>
   </div>
 </header>
 <div class="wrap">
@@ -239,6 +253,9 @@ id="toc-生產力每人時完成量的校正">11.3
 <li><a href="#處置風險工地主管" id="toc-處置風險工地主管">12.2
 處置風險（工地主管）</a></li>
 <li><a href="#施工日誌" id="toc-施工日誌">12.3 施工日誌</a></li>
+<li><a href="#安裝成-app-與離線使用pwa"
+id="toc-安裝成-app-與離線使用pwa">12.4 安裝成 App
+與離線使用（PWA）</a></li>
 </ul></li>
 <li><a href="#維護" id="toc-維護">13 維護</a>
 <ul>
@@ -2108,6 +2125,69 @@ class="warn">高風險（吊物下方有人、進入禁區、機具作業半徑�
 <figcaption aria-hidden="true">模擬畫面：施工日誌</figcaption>
 </figure>
 </section>
+<section id="安裝成-app-與離線使用pwa" class="level2">
+<h2>12.4 安裝成 App 與離線使用（PWA）</h2>
+<p>儀表板、說明書與示範版都是 <strong>PWA</strong>（可安裝的網頁
+App）：不必上架 App Store、Google Play，從瀏覽器加入主畫面後就像一般
+App，全螢幕開啟、有自己的圖示。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>項目</th>
+<th>網址</th>
+<th>安裝後的功能</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>儀表板（正式系統）</td>
+<td><code>https://儀表板網域/</code></td>
+<td>全螢幕開啟、手機推播、離線時顯示最後一次的資料、主畫面長按有「施工日誌」「我的通知」捷徑</td>
+</tr>
+<tr class="even">
+<td>安裝操作說明書</td>
+<td><code>https://儀表板網域/manual/</code></td>
+<td><span
+class="warn">工地沒有網路也能閱讀</span>（第一次開啟後整本存在手機）</td>
+</tr>
+<tr class="odd">
+<td>示範版</td>
+<td><code>https://儀表板網域/manual/demo/index.html</code></td>
+<td>以模擬資料展示全部畫面，可離線開啟，適合簡報或教育訓練</td>
+</tr>
+</tbody>
+</table>
+<p><strong>安裝方式</strong></p>
+<ul>
+<li><strong>Android（Chrome）、電腦（Chrome、Edge）</strong>：頁首出現
+<strong>安裝 App</strong> 時點一下；或瀏覽器選單 › 安裝應用程式 /
+加入主畫面</li>
+<li><strong>iPhone、iPad</strong>：<b class="warn">必須用
+Safari</b> 開啟，點「分享」› 加入主畫面；頁首的 <strong>安裝
+App</strong> 會顯示步驟說明</li>
+</ul>
+<p><strong>離線與更新</strong></p>
+<ul>
+<li>網路中斷時，儀表板畫面下方會以紅色提示「目前離線，顯示 hh:mm
+的資料」；恢復連線後自動更新並重新連上即時通知。離線時監視器畫面不會顯示（只保留
+AI 標註框）</li>
+<li><span
+class="warn">離線資料存在這台裝置，按「登出」會一併清除</span>；共用裝置用完請登出</li>
+<li>系統更新版本後，畫面下方會出現「有新版本可以使用」，按
+<strong>立即更新</strong>
+即套用（不會在操作中途自動換版）；長時間開著的電視牆每小時檢查一次</li>
+</ul>
+<p><strong>示範版</strong>的資料由示範伺服器錄製（人數、風速、鏡頭畫面每
+4 秒變化，每約 45
+秒出現一筆新風險），處置風險、修改設定只保留到重新整理頁面為止，不會連線到任何工地。單一檔案
+<code>docs/demo/index.html</code>
+也可以直接用瀏覽器開啟（此時不能安裝、不能離線）。</p>
+</section>
 </section>
 <section id="維護" class="level1">
 <h1>13 維護</h1>
@@ -2191,6 +2271,14 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb22-1"><a href=
 <td><b class="warn">同一帳號 15 分鐘內輸錯 5 次（同一來源 IP 錯 20
 次）會暫停登入 15 分鐘</b>，時間到自動解除；可用
 <code>LOGIN_MAX_FAILS</code>、<code>LOGIN_LOCK_SECONDS</code> 調整</td>
+</tr>
+<tr class="odd">
+<td>頁首沒有「安裝 App」</td>
+<td>已經安裝、瀏覽器不支援，或不是 <b class="term">HTTPS</b> 網址；iPhone 請改用 Safari</td>
+</tr>
+<tr class="even">
+<td>一直顯示舊畫面</td>
+<td>按畫面下方的「立即更新」；仍未更新時關閉 App 重開</td>
 </tr>
 <tr class="odd">
 <td>天氣區塊顯示「尚未設定工地座標」</td>
@@ -2337,6 +2425,16 @@ class="warn">在工地出入口張貼影像監控告知</span>，並在勞工安
 <td>各裝置開啟</td>
 <td>☐</td>
 </tr>
+<tr class="even">
+<td>手機可安裝成 App，關閉網路後仍顯示最後資料</td>
+<td>Android、iPhone 各一台加入主畫面後開飛航模式</td>
+<td>☐</td>
+</tr>
+<tr class="odd">
+<td>說明書可離線閱讀</td>
+<td>開啟 /manual/ 後開飛航模式重新開啟</td>
+<td>☐</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -2396,6 +2494,20 @@ class="warn">在工地出入口張貼影像監控告知</span>，並在勞工安
     zoom.hidden = false; zoom.scrollTo(0, 0); body.classList.add('zooming');
   }));
   zoom.addEventListener('click', closeZoom);
+  // PWA：離線閱讀與加入主畫面（以檔案方式直接開啟時不啟用）
+  const inst = q('#instBtn'), off = q('#offMsg');
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let deferred = null;
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('manual-sw.js').then(() => navigator.serviceWorker.ready).then(() => { off.textContent = '✓ 已可離線閱讀'; }).catch(() => {});
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; inst.hidden = standalone; });
+    if (ios && !standalone) inst.hidden = false;
+    inst.addEventListener('click', async () => {
+      if (deferred) { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; inst.hidden = true; return; }
+      alert('iPhone / iPad：請用 Safari 開啟本頁，點下方「分享」按鈕，選「加入主畫面」。');
+    });
+  }
 })();
 </script>
 </body>

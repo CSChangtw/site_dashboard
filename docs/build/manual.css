@@ -109,3 +109,10 @@ figcaption{margin-top:8px;font-size:14px;color:var(--mut)}
   figure img{box-shadow:none}
   a{color:inherit;text-decoration:none}
 }
+
+/* PWA 按鈕 */
+.hero .pwa{margin:16px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+.pbtn{display:inline-flex;align-items:center;min-height:38px;padding:6px 14px;border-radius:999px;border:1px solid #ffffff66;background:transparent;color:#fff;font:600 14px/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.pbtn:hover{background:#ffffff1a}
+#offMsg{color:#9fe3b5}
+@media print{.hero .pwa{display:none}}

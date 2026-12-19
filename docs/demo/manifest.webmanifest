@@ -1,0 +1,83 @@
+{
+  "id": "site-dashboard-demo",
+  "name": "工地即時資訊儀表板（示範版）",
+  "short_name": "工地儀表板示範",
+  "description": "以模擬資料展示工地即時資訊儀表板，可離線使用",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#ffc61a",
+  "theme_color": "#ffc61a",
+  "lang": "zh-Hant-TW",
+  "dir": "ltr",
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "施工日誌",
+      "short_name": "日誌",
+      "url": "./?open=report",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "我的通知",
+      "short_name": "通知",
+      "url": "./?open=notify",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshot-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "桌機：監視器 AI 判識與現場即時數量"
+    },
+    {
+      "src": "screenshot-narrow.jpg",
+      "sizes": "390x844",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "手機：進度、風險與天氣"
+    }
+  ]
+}

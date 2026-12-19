@@ -55,7 +55,6 @@ select{width:auto}
 .wall button:focus-visible{outline:3px solid var(--blu)}
 .wall .osd{font-size:13px;left:6px;top:4px}
 .wall .alert{position:absolute;right:6px;top:5px;background:#ff3b2f;color:#fff;font-size:12px;padding:1px 7px;border-radius:99px}
-.off{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:14px;background:#0006}
 .thumbs button{all:unset;cursor:pointer;border-radius:6px;overflow:hidden;outline:2px solid transparent;position:relative;min-height:44px}
 .thumbs button[aria-pressed=true]{outline-color:var(--yel)}
 .thumbs button:focus-visible{outline:3px solid var(--blu)}
@@ -111,6 +110,7 @@ th{font-size:14px;color:var(--mut);font-weight:500}
 .tight{padding-top:0}
 .small{font-size:13px}
 .lnk{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:14px;padding:6px 0;min-height:32px}
+a.lnk{display:inline-flex;align-items:center;box-sizing:border-box;vertical-align:middle}
 .lnk:focus-visible{outline:2px solid var(--yink)}
 .conn::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#1b8a4b;margin-right:6px;vertical-align:0}
 .conn.off::before{background:#d42e22}
@@ -196,3 +196,12 @@ dialog.wide{width:min(1100px,calc(100vw - 24px))}
 @media(max-width:700px){.wx{grid-template-columns:minmax(0,1fr)}.wxH{grid-auto-columns:64px}}
 .wxH .pp,.wxH>div>div{white-space:nowrap}
 @media(max-width:700px){.wxH{grid-auto-columns:76px}}
+
+/* PWA：離線 / 更新提示列 */
+.pwaBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;box-shadow:0 6px 24px #0004;font-size:14px}
+.pwaBar[hidden]{display:none}
+.pwaBar.isOff{background:var(--red);color:#fff}
+.pwaBar .btn{white-space:nowrap}.pwaBar .btn.o{background:transparent;color:inherit;border-color:currentColor;padding-inline:10px}
+body{padding-bottom:env(safe-area-inset-bottom)}
+@media(display-mode:standalone){.board{padding-top:max(clamp(24px,3.5vw,52px),env(safe-area-inset-top))}}
+ol.steps{padding-left:1.4em;line-height:1.9;margin:0}
