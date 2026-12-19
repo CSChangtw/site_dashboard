@@ -3,7 +3,7 @@
 //  2. 離線檢視：儀表板資料採「網路優先」，連不上時顯示最後一次取得的資料（回應標頭 X-SD-Cached 註明時間）
 //  3. 版本更新：新版下載完成後由頁面詢問使用者是否立即更新
 //  4. 接收推播通知：關閉網頁、鎖定螢幕也收得到
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL_CACHE = 'site-dash-shell-' + VERSION;
 const DATA_CACHE = 'site-dash-data';  // 離線用的最後一份資料；登出時清除
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'settings.js', 'manifest.webmanifest',

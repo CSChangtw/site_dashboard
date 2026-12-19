@@ -1,5 +1,5 @@
 // 示範版背景服務：整個示範版（單一 HTML）快取後可離線開啟；有網路時先取最新版。
-const CACHE = 'site-dash-demo-b5b634e866';
+const CACHE = 'site-dash-demo-e99a51d8c7';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-maskable-512.png', 'favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
