@@ -1,0 +1,26 @@
+/* 技術報告：沿用說明書版面，覆寫頁首、連結與程式碼配色 */
+:root{--link:#7b2cbf;--brown:#8a4b1f;--codebg:#fbf6f1;--codeline:#ecdccb}
+.topbar{position:sticky;top:0;z-index:40;background:#fff;border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1240px;margin:0 auto;padding:0 24px;height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+.brand{font-weight:700;color:var(--ink);letter-spacing:.04em;white-space:nowrap}
+.brand::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:2px;background:var(--yel);vertical-align:1px}
+.tb-r{color:var(--mut);white-space:nowrap}
+html{scroll-padding-top:60px}
+nav#TOC{top:44px;max-height:calc(100vh - 44px)}
+.hero .kicker{margin:0 0 6px;color:var(--yel);font-weight:700;letter-spacing:.2em;font-size:13px}
+.hero .legend code{color:#e7b48a;background:#ffffff14}
+.hero .legend .lg-a{color:#c9a3f0}
+main a{color:var(--link);text-decoration-color:#7b2cbf66;text-underline-offset:3px}
+main a:hover{text-decoration-color:var(--link)}
+code{color:var(--brown);background:var(--codebg)}
+pre{background:var(--codebg);color:var(--brown);border:1px solid var(--codeline);border-left:4px solid var(--brown)}
+pre code{color:inherit}
+main section.unnumbered>h1{border-bottom-color:var(--mut)}
+main ol li{max-width:80ch}
+@media (max-width:900px){
+  .topbar-in{padding:0 16px;height:40px;font-size:13px}
+  nav#TOC{top:0;max-height:none}
+  html{scroll-padding-top:52px}
+}
+@media (max-width:420px){.tb-r{display:none}}
+@media print{.topbar{position:static}pre{background:#fbf6f1;color:#8a4b1f}main a{color:#7b2cbf}}

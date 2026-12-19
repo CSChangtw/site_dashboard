@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2330">
+<meta name="description" content="營造業工地即時系統規劃設計技術報告：監視器 AI 判識、風險告警與進度概估">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="技術報告">
+<link rel="manifest" href="manual.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>$title$ 技術報告</title>
+<style>
+$css_inline$
+</style>
+</head>
+<body>
+<div class="topbar" id="top"><div class="topbar-in"><span class="brand">AI土建工程應用•技術報告</span><span class="tb-r">$date$</span></div></div>
+<header class="hero">
+  <div class="hero-in">
+    <p class="kicker">技術報告</p>
+    <h1 class="title">$title$</h1>
+    <p class="subtitle">$subtitle$</p>
+    <p class="legend"><b class="term">寶藍色粗體</b>＝專業名詞　<b class="warn">橙紅色粗體</b>＝重點與注意事項　<span class="lg-a">紫色</span>＝連結網址　<code>棕色</code>＝程式碼</p>
+    <p class="pwa"><a class="pbtn" href="index.html">回首頁</a><a class="pbtn" href="demo/index.html">示範版儀表板</a><button class="pbtn" id="instBtn" type="button" hidden>加入主畫面（離線閱讀）</button><span id="offMsg"></span></p>
+  </div>
+</header>
+<div class="wrap">
+  <nav id="TOC" aria-label="目錄">
+    <div class="toc-head"><h2 class="toch">目錄</h2><button class="toc-x" type="button" aria-label="關閉目錄">✕</button></div>
+$table-of-contents$
+  </nav>
+  <main id="main">
+$body$
+  </main>
+</div>
+<button class="fab" id="tocBtn" type="button" aria-controls="TOC" aria-expanded="false"><span aria-hidden="true">☰</span> 目錄</button>
+<a class="totop" href="#top" aria-label="回到頂端">↑</a>
+<div class="scrim" id="scrim" hidden></div>
+<div class="zoom" id="zoom" hidden><div class="zin"><img alt=""><p></p><p class="hint"></p></div></div>
+<script>
+(() => {
+  const q = s => document.querySelector(s), body = document.body, toc = q('#TOC'), btn = q('#tocBtn'), scrim = q('#scrim');
+  // 表格外包可橫向捲動的容器
+  document.querySelectorAll('main table').forEach(t => { const w = document.createElement('div'); w.className = 'table-wrap'; t.before(w); w.append(t); });
+  // 手機：浮動目錄按鈕開啟抽屜
+  const setOpen = o => { body.classList.toggle('toc-open', o); btn.setAttribute('aria-expanded', o); scrim.hidden = !o; };
+  btn.addEventListener('click', () => setOpen(!body.classList.contains('toc-open')));
+  scrim.addEventListener('click', () => setOpen(false));
+  q('.toc-x').addEventListener('click', () => setOpen(false));
+  toc.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { setOpen(false); closeZoom(); } });
+  // 目前閱讀位置高亮（桌機左側目錄、手機抽屜共用）
+  const links = [...toc.querySelectorAll('a')], map = new Map(links.map(a => [decodeURIComponent(a.hash.slice(1)), a]));
+  const heads = [...document.querySelectorAll('main h1[id], main h2[id], main section[id] > h1, main section[id] > h2')]
+    .map(h => h.id ? h : h.parentElement).filter(h => map.has(h.id));
+  let cur = null;
+  const spy = () => {
+    let h = heads[0];
+    for (const x of heads) { if (x.getBoundingClientRect().top < 120) h = x; else break; }
+    const a = h && map.get(h.id);
+    if (a === cur) return;
+    if (cur) cur.classList.remove('on');
+    cur = a;
+    if (a) {
+      a.classList.add('on');
+      const top = a.closest('#TOC > ul > li');
+      links.forEach(l => l.closest('#TOC > ul > li').classList.toggle('cur', l.closest('#TOC > ul > li') === top));
+      if (matchMedia('(min-width: 901px)').matches) { const t = a.offsetTop - toc.offsetTop; if (t < toc.scrollTop + 40 || t > toc.scrollTop + toc.clientHeight - 60) toc.scrollTop = t - toc.clientHeight / 3; }
+    }
+  };
+  addEventListener('scroll', () => requestAnimationFrame(spy), { passive: true }); spy();
+  // 回到頂端按鈕
+  const tt = q('.totop'); const tv = () => tt.classList.toggle('show', scrollY > 600);
+  addEventListener('scroll', tv, { passive: true }); tv();
+  // 點圖片放大
+  const zoom = q('#zoom');
+  function closeZoom() { zoom.hidden = true; body.classList.remove('zooming'); }
+  document.querySelectorAll('main img').forEach(img => img.addEventListener('click', () => {
+    const z = zoom.querySelector('img'), W = innerWidth - 32, H = innerHeight - 90, nw = img.naturalWidth, nh = img.naturalHeight;
+    z.src = img.src;
+    // 依螢幕大小決定放大尺寸：直式手機上的寬圖以約 2.2 倍寬度顯示，可左右滑動
+    let w = Math.min(nw, W, H * nw / nh);
+    if (W < 700 && nw / nh > 1.2) w = Math.min(nw, W * 2.2);
+    z.style.width = Math.round(w) + 'px';
+    zoom.querySelector('.hint').textContent = w > W + 1 ? '← 左右滑動查看 · 點一下關閉 →' : '點一下關閉';
+    zoom.querySelector('p').textContent = img.closest('figure')?.querySelector('figcaption')?.textContent || img.alt || '';
+    zoom.hidden = false; zoom.scrollTo(0, 0); body.classList.add('zooming');
+  }));
+  zoom.addEventListener('click', closeZoom);
+  // PWA：離線閱讀與加入主畫面（以檔案方式直接開啟時不啟用）
+  const inst = q('#instBtn'), off = q('#offMsg');
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let deferred = null;
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('manual-sw.js').then(() => navigator.serviceWorker.ready).then(() => { off.textContent = '✓ 已可離線閱讀'; }).catch(() => {});
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; inst.hidden = standalone; });
+    if (ios && !standalone) inst.hidden = false;
+    inst.addEventListener('click', async () => {
+      if (deferred) { deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; inst.hidden = true; return; }
+      alert('iPhone / iPad：請用 Safari 開啟本頁，點下方「分享」按鈕，選「加入主畫面」。');
+    });
+  }
+})();
+</script>
+</body>
+</html>

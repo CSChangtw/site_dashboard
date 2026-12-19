@@ -6,6 +6,8 @@
 |---|---|
 | 流程與說明圖（`img/fig-*.svg`） | `python build/make_figs.py` |
 | HTML（單一檔案、圖片 base64 內嵌、專有名詞自動標色） | `python build/build_html.py` |
+| 技術報告用圖（`img/fig-r-*.svg`） | `python build/make_report_figs.py` |
+| 技術報告 HTML（`營造業工地即時系統規劃設計技術報告.html`） | `python build/build_report.py` |
 | Word | 先把 `img/fig-*.svg` 轉成 PNG，再 `pandoc 安裝操作說明書.md -o 安裝操作說明書.docx --toc --toc-depth=2 -M toc-title=目錄 --lua-filter=build/docx.lua` |
 
 撰寫 Markdown 時：

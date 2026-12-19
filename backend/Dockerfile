@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 COPY frontend ./frontend
 # 說明書（PWA，可離線閱讀）與示範版，網址 /manual/
-COPY docs/index.html docs/安裝操作說明書.html docs/manual.webmanifest docs/manual-sw.js ./manual/
+COPY docs/index.html docs/安裝操作說明書.html docs/營造業工地即時系統規劃設計技術報告.html docs/manual.webmanifest docs/manual-sw.js ./manual/
 COPY docs/icons ./manual/icons
 COPY docs/demo ./manual/demo
 VOLUME /data
