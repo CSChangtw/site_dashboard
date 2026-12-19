@@ -9,7 +9,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('message', e => { if (e.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {  // 每次確認新版，不用瀏覽器的 HTTP 快取
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
   }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || caches.match('index.html')));
