@@ -61,12 +61,12 @@ def main():
     man.update(id="site-dashboard-demo", name="工地即時資訊儀表板（示範版）", short_name="工地儀表板示範",
                description="以模擬資料展示工地即時資訊儀表板，可離線使用")
     (OUT / "manifest.webmanifest").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
-    for f in ("icon-192.png", "icon-512.png", "icon-180.png", "favicon-32.png", "screenshot-wide.jpg", "screenshot-narrow.jpg"):
+    for f in ("icon-192.png", "icon-512.png", "icon-180.png", "icon-maskable-512.png", "favicon-32.png", "screenshot-wide.jpg", "screenshot-narrow.jpg"):
         if (FE / f).exists():
             shutil.copy2(FE / f, OUT / f)
     (OUT / "sw.js").write_text("""// 示範版背景服務：整個示範版（單一 HTML）快取後可離線開啟；有網路時先取最新版。
 const CACHE = 'site-dash-demo-""" + hashlib.md5(html.encode()).hexdigest()[:10] + """';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'favicon-32.png'];
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-maskable-512.png', 'favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('site-dash-demo-') && k !== CACHE).map(k => caches.delete(k)))));
