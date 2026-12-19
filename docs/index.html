@@ -3,50 +3,112 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1d2330">
-<title>工地即時資訊儀表板</title>
-<meta name="description" content="工地即時資訊儀表板：安裝操作說明書與示範版">
+<meta name="theme-color" content="#14284b">
+<title>site_dashboard｜工地即時資訊儀表板</title>
+<meta name="description" content="工地即時資訊儀表板：監視器 AI 判識、進度預測、風險處置與天氣。示範版、安裝操作說明書與原始碼。">
 <link rel="manifest" href="manual.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
-:root{--ink:#1d2330;--mut:#5b6475;--yel:#ffc61a;--line:#d9dee7}
+:root{--navy:#14284b;--navy2:#1b3a6b;--teal:#0f6e5c;--blue:#163f9e;--ink:#1d2330;--mut:#5b6475;--bg:#f3f5f9;--yel:#ffc61a;--org:#e0743f;--grn:#1fae5b;--sky:#2f7de1}
 *{box-sizing:border-box}
-body{margin:0;font:16px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);background:#f5f7fa}
-header{background:var(--ink);color:#fff;border-bottom:6px solid var(--yel);padding:44px 20px 32px}
-header div,main{max-width:960px;margin:0 auto}
-h1{margin:0;font-size:clamp(26px,5vw,40px);line-height:1.25}
-header p{margin:8px 0 0;color:#c8cfdb}
-main{padding:28px 20px 60px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
-a.card{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;color:inherit;text-decoration:none;box-shadow:0 2px 10px #1d233010;transition:transform .15s}
-a.card:hover{transform:translateY(-2px)}
-.card h2{margin:0 0 6px;font-size:21px}
-.card p{margin:0 0 12px;color:var(--mut)}
-.card ul{margin:0 0 14px;padding-left:1.2em;font-size:15px}
-.card .go{margin-top:auto;font-weight:700;color:#1747c8}
-.tag{display:inline-block;background:var(--yel);color:#1a1600;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;margin-left:6px;vertical-align:middle}
-footer{max-width:960px;margin:0 auto;padding:0 20px 40px;color:var(--mut);font-size:14px}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+a{color:inherit}
+
+/* 首頁橫幅：深藍漸層到墨綠 */
+.hero{position:relative;color:#fff;text-align:center;padding:calc(56px + env(safe-area-inset-top)) 22px 120px;
+  background:radial-gradient(120% 90% at 100% 100%,#127a5a 0%,transparent 55%),linear-gradient(160deg,#101f3d 0%,var(--navy2) 55%,#16507a 100%)}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(-45deg,#111 0 12px,var(--yel) 12px 24px);opacity:.9}
+.hero h1{margin:0 auto;max-width:14em;font-size:clamp(32px,8.6vw,56px);line-height:1.3;font-weight:900;letter-spacing:.02em;text-wrap:balance}
+.hero .sub{margin:18px auto 0;max-width:30em;font-size:clamp(17px,4.4vw,22px);line-height:1.7;color:#dfe7f5;text-wrap:balance}
+.hero .sub span{white-space:nowrap}
+.hero .sep{display:inline-block;margin:0 .7em;opacity:.7}
+.hero .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:22px auto 0;max-width:40em;padding:0;list-style:none}
+.hero .chips li{font-size:14px;padding:3px 12px;border-radius:999px;background:#ffffff1c;border:1px solid #ffffff33}
+
+/* 卡片：上緣色條、疊在橫幅下緣 */
+main{position:relative;max-width:980px;margin:-72px auto 0;padding:0 18px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:22px}
+.card{position:relative;display:flex;flex-direction:column;background:#fff;border-radius:22px;padding:30px 28px 26px;text-decoration:none;color:inherit;
+  border-top:10px solid var(--c,var(--grn));box-shadow:0 6px 24px #14284b14,0 1px 3px #14284b14;transition:transform .15s,box-shadow .15s}
+a.card:hover{transform:translateY(-3px);box-shadow:0 12px 32px #14284b24}
+a.card:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.card h2{margin:0 0 12px;font-size:clamp(23px,5.6vw,28px);line-height:1.4;font-weight:900;color:var(--blue)}
+.card h2 .ic{margin-right:.35em;font-weight:400}
+.card p{margin:0;color:var(--mut);font-size:clamp(16px,4.2vw,18px);line-height:1.85}
+.card .go{margin-top:18px;font-weight:700;color:var(--c,var(--grn));font-size:16px}
+.card .go::after{content:" →"}
+.badge{display:inline-block;vertical-align:middle;margin-left:8px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--yel);color:#1a1600;position:relative;top:-3px}
+.c-demo{--c:var(--yel)}.c-demo .go{color:#a87400}
+.c-man{--c:var(--grn)}
+.c-word{--c:var(--org)}
+.c-src{--c:var(--sky)}
+
+/* 功能說明 */
+.feat{max-width:980px;margin:0 auto;padding:10px 18px 30px}
+.feat h3{margin:0 0 14px;font-size:22px;color:var(--navy)}
+.feat ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.feat li{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px #14284b14;font-size:15px;color:var(--mut)}
+.feat li b{display:block;color:var(--ink);font-size:16px}
+footer{max-width:980px;margin:0 auto;padding:6px 18px calc(36px + env(safe-area-inset-bottom));color:var(--mut);font-size:14px;line-height:1.7}
+footer a{color:var(--blue)}
+#inst{display:none;margin-top:12px;font:inherit;font-size:14px;color:var(--blue);background:none;border:1px solid #c9d3e6;border-radius:999px;padding:6px 14px;cursor:pointer}
+@media(max-width:560px){.hero .sep{display:block;height:0;overflow:hidden}}
+@media(max-width:480px){.hero{padding-bottom:104px}.card{padding:26px 22px 22px;border-radius:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><div><h1>工地即時資訊儀表板</h1><p>監視器 AI 判識、人員機具材料、進度預測、風險處置與天氣，電腦、手機、電視牆都能看</p></div></header>
+<header class="hero">
+ <h1>工地即時資訊儀表板</h1>
+ <p class="sub"><span>監視器 AI 判識＋即時數據儀表</span><span class="sep">｜</span><span>AI 營建工地管理應用</span></p>
+ <ul class="chips"><li>人員機具材料</li><li>進度預測</li><li>風險處置</li><li>推播通知</li><li>工地天氣</li><li>PWA 離線</li></ul>
+</header>
+
 <main>
- <a class="card" href="demo/index.html">
-  <h2>示範版儀表板<span class="tag">PWA</span></h2>
-  <p>以真實系統錄製的模擬資料展示，不需伺服器。</p>
-  <ul><li>4 路監視器 AI 判識畫面、現場數量、S 曲線</li><li>風險會陸續出現，可練習處置</li><li>可加入主畫面、離線開啟</li></ul>
-  <span class="go">開啟示範版 →</span>
+ <a class="card c-demo" href="demo/index.html">
+  <h2><span class="ic" aria-hidden="true">📊</span>示範版儀表板<span class="badge">PWA</span></h2>
+  <p>以真實系統錄製的模擬資料展示：4 路監視器 AI 判識畫面、現場數量、S 曲線、風險與天氣；風險會陸續出現，可練習處置。可加入主畫面、離線開啟。</p>
+  <span class="go">開啟示範版</span>
  </a>
- <a class="card" href="安裝操作說明書.html">
-  <h2>安裝操作說明書<span class="tag">PWA</span></h2>
-  <p>硬體規格、安裝、設定、操作、維護與驗收。</p>
-  <ul><li>手機浮標目錄、桌機左側目錄</li><li>圖片內嵌，點圖放大</li><li>加入主畫面後工地沒網路也能讀</li></ul>
-  <span class="go">開啟說明書 →</span>
+ <a class="card c-man" href="安裝操作說明書.html">
+  <h2><span class="ic" aria-hidden="true">📘</span>安裝操作說明書<span class="badge">PWA</span></h2>
+  <p>硬體與網路規格、伺服器與邊緣 AI 主機安裝、監視器、AI 模型、門禁 IoT、推播、即時影片、進度工項、天氣、日常操作、維護與驗收。</p>
+  <span class="go">線上閱讀</span>
+ </a>
+ <a class="card c-word" href="安裝操作說明書.docx" download>
+  <h2><span class="ic" aria-hidden="true">📄</span>說明書 Word 版</h2>
+  <p>與網頁版內容相同，含流程圖與模擬畫面，可列印或依公司格式修改後納入施工計畫書、教育訓練教材。</p>
+  <span class="go">下載 .docx</span>
+ </a>
+ <a class="card c-src" href="https://github.com/CSChangtw/site_dashboard" rel="noopener">
+  <h2><span class="ic" aria-hidden="true">💻</span>程式原始碼</h2>
+  <p>FastAPI 伺服器、邊緣 AI 主機（YOLO、ffmpeg 推流）、網頁前端（PWA）與 Docker 部署設定，含自動測試。</p>
+  <span class="go">前往 GitHub</span>
  </a>
 </main>
-<footer>正式系統的儀表板在伺服器的首頁網址，登入後使用；本頁的說明書與示範版不含任何工地資料。</footer>
+
+<section class="feat" aria-labelledby="fh">
+ <h3 id="fh">系統功能</h3>
+ <ul>
+  <li><b>🎥 監視器 AI 判識</b>人員、安全帽、機具、吊物、禁區即時標註，判讀目前施工狀態</li>
+  <li><b>⚠️ 風險與處置</b>未戴安全帽、吊物下方有人、進入機具半徑與禁區自動開單，附標準處置措施</li>
+  <li><b>📈 進度預測</b>依工項權重概估進度，自動產生 S 曲線並以 Earned Schedule 預測完工日</li>
+  <li><b>🔔 推播通知</b>手機背景推播、LINE 官方帳號群組、Webhook，依風險等級通知</li>
+  <li><b>🌦️ 工地天氣</b>Open-Meteo 即時觀測與 12 小時預報，強風豪雨預報自動提醒</li>
+  <li><b>📱 手機與電視牆</b>依螢幕寬度自動調整版面，可安裝成 App、離線檢視最後資料</li>
+ </ul>
+</section>
+
+<footer>
+ 正式系統的儀表板在各工地伺服器的首頁網址，登入後使用；本頁的說明書與示範版不含任何工地資料。
+ <br><button id="inst" type="button">加入主畫面（離線閱讀說明書與示範版）</button>
+</footer>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('manual-sw.js').catch(() => {});
+let deferred = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; document.getElementById('inst').style.display = 'inline-block'; });
+document.getElementById('inst').addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; document.getElementById('inst').style.display = 'none'; });
 </script>
 </body>
 </html>
