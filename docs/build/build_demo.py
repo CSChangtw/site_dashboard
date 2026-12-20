@@ -48,7 +48,8 @@ def main():
         nonlocal html
         assert html.count(a) == 1, a
         html = html.replace(a, b)
-    rep('<title>工地即時資訊儀表板</title>', '<title>工地即時資訊儀表板（示範版）</title>')
+    import og
+    rep('<title>工地即時資訊儀表板</title>', '<title>工地即時資訊儀表板（示範版）</title>\n' + og.meta('docs/demo/index.html', '工地即時資訊儀表板（示範版）', '以模擬資料展示監視器 AI 判識、現場數量、S 曲線、風險處置與天氣，不需伺服器，可加入主畫面離線開啟。'))
     rep('<meta name="apple-mobile-web-app-title" content="工地儀表板">', '<meta name="apple-mobile-web-app-title" content="工地儀表板示範">')
     rep('<link rel="stylesheet" href="app.css">', "<style>\n" + css + "\n</style>")
     rep('<script src="app.js"></script>',
