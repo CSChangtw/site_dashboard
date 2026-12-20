@@ -5,6 +5,7 @@
   frontend/、docs/icons/  icon-192.png、icon-512.png（透明背景）、icon-maskable-512.png（深藍底、留安全區）、
                          icon-180.png（iPhone 主畫面，深藍底）、favicon-32.png
   docs/icons/logo-320.png  首頁橫幅用
+  favicon.ico            repo 根目錄、docs/、frontend/
   docs/build/icon-master.png  去背後的 1024 px 母檔（之後可直接由它重產）
 """
 import sys
@@ -72,6 +73,10 @@ def main():
         for n, img in files.items():
             img.save(d / n, optimize=True)
     plain(master, 320, 1.0).save(ROOT / "docs/icons/logo-320.png", optimize=True)
+    # favicon.ico（16/32/48）：通訊軟體、聊天機器人顯示連結前的小圖示時，常直接抓網站的 /favicon.ico
+    ico = plain(master, 256, 1.0)
+    for d in (ROOT, ROOT / "docs", ROOT / "frontend"):
+        ico.save(d / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     print("ok")
 
 

@@ -62,7 +62,7 @@ def main():
     man.update(id="site-dashboard-demo", name="工地即時資訊儀表板（示範版）", short_name="工地儀表板示範",
                description="以模擬資料展示工地即時資訊儀表板，可離線使用")
     (OUT / "manifest.webmanifest").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
-    for f in ("icon-192.png", "icon-512.png", "icon-180.png", "icon-maskable-512.png", "favicon-32.png", "screenshot-wide.jpg", "screenshot-narrow.jpg"):
+    for f in ("icon-192.png", "icon-512.png", "icon-180.png", "icon-maskable-512.png", "favicon-32.png", "favicon.ico", "screenshot-wide.jpg", "screenshot-narrow.jpg"):
         if (FE / f).exists():
             shutil.copy2(FE / f, OUT / f)
     (OUT / "sw.js").write_text("""// 示範版背景服務：整個示範版（單一 HTML）快取後可離線開啟；有網路時先取最新版。
